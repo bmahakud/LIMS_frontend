@@ -4,29 +4,34 @@ import {
   Edit2,
   ArrowLeft,
   Mail,
-  Phone,
-  Briefcase,
   User,
+  Briefcase,
+  Phone,
   CheckCircle2,
-  AlertCircle
+  AlertCircle,
+  Loader2,
+  ShieldAlert,
 } from 'lucide-react';
 import { LIMSLayout } from './LIMSLayout';
 import {
   apiClient,
   UserRecord,
   UpdateUserInput,
-  ApiError
+  ApiError,
 } from '../../api/client';
 import { useTheme } from '../../context/ThemeContext';
+import { useAuth } from '../../context/AuthContext';
 
 export const UserEditPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const { theme } = useTheme();
+  const { user: currentUser, refreshUser } = useAuth();
   const isDark = theme === 'dark';
   const navigate = useNavigate();
 
   const [user, setUser] = useState<UserRecord | null>(null);
   const [form, setForm] = useState<UpdateUserInput>({
+    email: '',
     first_name: '',
     last_name: '',
     job_title: '',
@@ -46,6 +51,7 @@ export const UserEditPage: React.FC = () => {
         const u = await apiClient.getUser(id);
         setUser(u);
         setForm({
+          email: u.email,
           first_name: u.first_name,
           last_name: u.last_name,
           job_title: u.job_title || '',
@@ -67,18 +73,21 @@ export const UserEditPage: React.FC = () => {
     setErrorMsg('');
     setSuccessMsg('');
 
-    if (!form.first_name?.trim() || !form.last_name?.trim()) {
-      setErrorMsg('First and last names cannot be blank.');
+    if (!form.email?.trim() || !form.first_name?.trim() || !form.last_name?.trim()) {
+      setErrorMsg('Email, first name, and last name are required.');
       return;
     }
 
     setIsSubmitting(true);
     try {
       const updated = await apiClient.updateUser(id, form);
+      if (currentUser?.id === id) {
+        await refreshUser();
+      }
       setSuccessMsg(`Successfully updated personnel record for ${updated.email}.`);
       setTimeout(() => {
-        navigate(`/lims/admin/users/${id}`);
-      }, 1200);
+        navigate(`/lims/admin/users`);
+      }, 1000);
     } catch (err: any) {
       setErrorMsg(err instanceof ApiError ? err.message : (err?.message || 'Failed to update user.'));
     } finally {
@@ -89,8 +98,9 @@ export const UserEditPage: React.FC = () => {
   if (isLoading) {
     return (
       <LIMSLayout>
-        <div className="flex items-center justify-center p-20 font-mono text-xs text-gray-500">
-          Loading user record...
+        <div className="flex flex-col items-center justify-center p-24 text-sm text-slate-500 font-sans">
+          <Loader2 className="w-6 h-6 animate-spin text-[#D75D36] mb-2" />
+          <span>Loading personnel dossier...</span>
         </div>
       </LIMSLayout>
     );
@@ -98,140 +108,181 @@ export const UserEditPage: React.FC = () => {
 
   return (
     <LIMSLayout>
-      <div className="max-w-2xl mx-auto space-y-6">
+      <div className="max-w-2xl mx-auto space-y-6 font-sans">
+        {/* Header */}
         <div className="flex items-center gap-3">
           <button
-            onClick={() => navigate(`/lims/admin/users/${id}`)}
-            className={`p-2 rounded-lg border font-mono text-xs flex items-center gap-1.5 transition-colors ${
-              isDark
-                ? 'bg-charcoal-900 border-charcoal-800 text-charcoal-400 hover:text-white'
-                : 'bg-white border-gray-200 text-gray-600 hover:text-charcoal-950'
-            }`}
+            onClick={() => navigate(`/lims/admin/users`)}
+            className="p-2.5 rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors shadow-xs"
+            title="Back to User Management"
           >
             <ArrowLeft className="w-4 h-4" />
-            <span>Cancel</span>
           </button>
           <div>
-            <h1 className="text-xl font-heading font-black tracking-tight text-charcoal-900 dark:text-white uppercase flex items-center gap-2">
-              <Edit2 className="w-5 h-5 text-industrial-orange" />
+            <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-md bg-[#FFF0E8] border border-[#F6C8B8] text-[11px] font-bold uppercase tracking-wider text-[#B84522] mb-1">
+              <Edit2 className="w-3 h-3 text-[#D75D36]" />
+              <span>Security &amp; RBAC Profile</span>
+            </div>
+            <h1 className="text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
               Edit Personnel Profile
             </h1>
-            <p className="text-xs font-mono text-gray-500 dark:text-charcoal-400">
-              {user?.email}
+            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+              Update name, email identity, designation, and laboratory access status.
             </p>
           </div>
         </div>
 
+        {/* Alerts */}
         {errorMsg && (
-          <div className="p-4 rounded-xl bg-red-950/40 border border-red-800 text-red-300 text-xs font-mono flex items-center gap-2">
-            <AlertCircle className="w-4 h-4 text-red-400 shrink-0" />
-            <span>{errorMsg}</span>
+          <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-sm flex items-start gap-3 shadow-xs">
+            <AlertCircle className="w-4 h-4 text-rose-600 shrink-0 mt-0.5" />
+            <span className="font-medium">{errorMsg}</span>
           </div>
         )}
         {successMsg && (
-          <div className="p-4 rounded-xl bg-emerald-950/40 border border-emerald-800 text-emerald-300 text-xs font-mono flex items-center gap-2">
-            <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
-            <span>{successMsg}</span>
+          <div className="p-4 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-sm flex items-center gap-3 shadow-xs">
+            <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+            <span className="font-semibold">{successMsg}</span>
           </div>
         )}
 
+        {/* Form Card */}
         <form
           onSubmit={handleSubmit}
-          className={`p-6 rounded-2xl border transition-colors space-y-4 font-mono text-xs ${
-            isDark ? 'bg-charcoal-900/60 border-charcoal-800' : 'bg-white border-gray-200 shadow-sm'
-          }`}
+          className="p-8 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-sm space-y-6"
         >
-          <div>
-            <label className="block mb-1 text-gray-400 font-semibold">Corporate Email (Immutable)</label>
-            <input
-              type="email"
-              disabled
-              value={user?.email || ''}
-              className={`w-full px-3 py-2 rounded-lg border opacity-60 cursor-not-allowed ${
-                isDark ? 'bg-charcoal-950 border-charcoal-800 text-gray-400' : 'bg-gray-100 border-gray-300'
-              }`}
-            />
+          {/* Corporate Email Field (Editable) */}
+          <div className="space-y-1.5">
+            <div className="flex items-center justify-between">
+              <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
+                Corporate Email / Username *
+              </label>
+              <span className="text-[11px] text-slate-400">Primary login credential</span>
+            </div>
+            <div className="relative">
+              <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+              <input
+                type="email"
+                required
+                value={form.email}
+                onChange={e => setForm({ ...form, email: e.target.value })}
+                placeholder="e.g. admin@dcrs.in"
+                className="w-full h-11 pl-10 pr-3.5 bg-slate-50/70 dark:bg-slate-800/60 border border-slate-300 dark:border-slate-700 rounded-xl text-sm font-medium text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:bg-white dark:focus:bg-slate-800 focus:border-[#D75D36] focus:ring-4 focus:ring-[#D75D36]/10 transition-all"
+              />
+            </div>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+              Note: Changing this will change the email address used to sign in to the LIMS.
+            </p>
           </div>
 
+          {/* First & Last Name */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="block mb-1 text-gray-400 font-semibold">First Name *</label>
+            <div className="space-y-1.5">
+              <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
+                First Name *
+              </label>
+              <div className="relative">
+                <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  required
+                  value={form.first_name}
+                  onChange={e => setForm({ ...form, first_name: e.target.value })}
+                  placeholder="First Name"
+                  className="w-full h-11 pl-10 pr-3.5 bg-slate-50/70 dark:bg-slate-800/60 border border-slate-300 dark:border-slate-700 rounded-xl text-sm font-medium text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:bg-white dark:focus:bg-slate-800 focus:border-[#D75D36] focus:ring-4 focus:ring-[#D75D36]/10 transition-all"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
+                Last Name *
+              </label>
+              <div className="relative">
+                <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                <input
+                  type="text"
+                  required
+                  value={form.last_name}
+                  onChange={e => setForm({ ...form, last_name: e.target.value })}
+                  placeholder="Last Name"
+                  className="w-full h-11 pl-10 pr-3.5 bg-slate-50/70 dark:bg-slate-800/60 border border-slate-300 dark:border-slate-700 rounded-xl text-sm font-medium text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:bg-white dark:focus:bg-slate-800 focus:border-[#D75D36] focus:ring-4 focus:ring-[#D75D36]/10 transition-all"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Job Title */}
+          <div className="space-y-1.5">
+            <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
+              Job Title / Technical Designation
+            </label>
+            <div className="relative">
+              <Briefcase className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
                 type="text"
-                required
-                value={form.first_name}
-                onChange={e => setForm({ ...form, first_name: e.target.value })}
-                className={`w-full px-3 py-2 rounded-lg border outline-none ${
-                  isDark ? 'bg-charcoal-950 border-charcoal-700 text-white' : 'bg-gray-50 border-gray-300'
-                }`}
+                value={form.job_title}
+                onChange={e => setForm({ ...form, job_title: e.target.value })}
+                placeholder="e.g. LIMS Super Administrator / QA Lead"
+                className="w-full h-11 pl-10 pr-3.5 bg-slate-50/70 dark:bg-slate-800/60 border border-slate-300 dark:border-slate-700 rounded-xl text-sm font-medium text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:bg-white dark:focus:bg-slate-800 focus:border-[#D75D36] focus:ring-4 focus:ring-[#D75D36]/10 transition-all"
               />
             </div>
-            <div>
-              <label className="block mb-1 text-gray-400 font-semibold">Last Name *</label>
+          </div>
+
+          {/* Phone Number */}
+          <div className="space-y-1.5">
+            <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
+              Phone Number
+            </label>
+            <div className="relative">
+              <Phone className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               <input
-                type="text"
-                required
-                value={form.last_name}
-                onChange={e => setForm({ ...form, last_name: e.target.value })}
-                className={`w-full px-3 py-2 rounded-lg border outline-none ${
-                  isDark ? 'bg-charcoal-950 border-charcoal-700 text-white' : 'bg-gray-50 border-gray-300'
-                }`}
+                type="tel"
+                value={form.phone_number}
+                onChange={e => setForm({ ...form, phone_number: e.target.value })}
+                placeholder="e.g. +91 98765 43210"
+                className="w-full h-11 pl-10 pr-3.5 bg-slate-50/70 dark:bg-slate-800/60 border border-slate-300 dark:border-slate-700 rounded-xl text-sm font-medium text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:bg-white dark:focus:bg-slate-800 focus:border-[#D75D36] focus:ring-4 focus:ring-[#D75D36]/10 transition-all"
               />
             </div>
           </div>
 
-          <div>
-            <label className="block mb-1 text-gray-400 font-semibold">Job Title / Technical Designation</label>
-            <input
-              type="text"
-              value={form.job_title}
-              onChange={e => setForm({ ...form, job_title: e.target.value })}
-              className={`w-full px-3 py-2 rounded-lg border outline-none ${
-                isDark ? 'bg-charcoal-950 border-charcoal-700 text-white' : 'bg-gray-50 border-gray-300'
-              }`}
-            />
-          </div>
-
-          <div>
-            <label className="block mb-1 text-gray-400 font-semibold">Phone Number</label>
-            <input
-              type="tel"
-              value={form.phone_number}
-              onChange={e => setForm({ ...form, phone_number: e.target.value })}
-              className={`w-full px-3 py-2 rounded-lg border outline-none ${
-                isDark ? 'bg-charcoal-950 border-charcoal-700 text-white' : 'bg-gray-50 border-gray-300'
-              }`}
-            />
-          </div>
-
-          <div>
-            <label className="block mb-1 text-gray-400 font-semibold">Account Status</label>
+          {/* Account Status */}
+          <div className="space-y-1.5">
+            <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
+              Account Status
+            </label>
             <select
               value={form.is_active ? 'ACTIVE' : 'INACTIVE'}
               onChange={e => setForm({ ...form, is_active: e.target.value === 'ACTIVE' })}
-              className={`w-full px-3 py-2 rounded-lg border outline-none ${
-                isDark ? 'bg-charcoal-950 border-charcoal-700 text-white' : 'bg-gray-50 border-gray-300'
-              }`}
+              className="w-full h-11 px-3.5 bg-slate-50/70 dark:bg-slate-800/60 border border-slate-300 dark:border-slate-700 rounded-xl text-sm font-medium text-slate-900 dark:text-white focus:outline-none focus:bg-white dark:focus:bg-slate-800 focus:border-[#D75D36] focus:ring-4 focus:ring-[#D75D36]/10 transition-all cursor-pointer"
             >
-              <option value="ACTIVE">Active (Can log in & perform authorized testing)</option>
+              <option value="ACTIVE">Active (Can log in &amp; perform authorized testing)</option>
               <option value="INACTIVE">Deactivated (Access strictly revoked)</option>
             </select>
           </div>
 
-          <div className="pt-4 flex items-center justify-end gap-3">
+          {/* Buttons */}
+          <div className="pt-4 border-t border-slate-100 dark:border-slate-800 flex items-center justify-end gap-3">
             <button
               type="button"
-              onClick={() => navigate(`/lims/admin/users/${id}`)}
-              className="px-4 py-2 rounded-lg border border-gray-300 dark:border-charcoal-700 text-gray-400 hover:text-white"
+              onClick={() => navigate(`/lims/admin/users`)}
+              className="px-4 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-50 dark:hover:bg-slate-800 text-sm font-semibold transition-colors"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={isSubmitting}
-              className="px-5 py-2 rounded-lg bg-industrial-orange hover:bg-orange-600 text-white font-bold transition-colors"
+              className="px-6 py-2.5 rounded-xl bg-[#D75D36] hover:bg-[#BE4D29] text-white text-sm font-bold shadow-md shadow-[#D75D36]/20 transition-all flex items-center gap-2 disabled:opacity-50"
             >
-              {isSubmitting ? 'Saving...' : 'Save Changes'}
+              {isSubmitting ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                  <span>Saving Changes...</span>
+                </>
+              ) : (
+                <span>Save Changes</span>
+              )}
             </button>
           </div>
         </form>

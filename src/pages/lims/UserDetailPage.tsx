@@ -22,7 +22,8 @@ import {
   Layers,
   ChevronRight,
   UserCheck,
-  UserX
+  UserX,
+  Loader2
 } from 'lucide-react';
 import { LIMSLayout } from './LIMSLayout';
 import {
@@ -194,8 +195,8 @@ export const UserDetailPage: React.FC = () => {
   if (isLoading) {
     return (
       <LIMSLayout>
-        <div className="flex items-center justify-center p-20 font-mono text-xs text-gray-500">
-          Loading personnel dossier...
+        <div className="flex items-center justify-center p-20 text-xs text-slate-500">
+          <Loader2 className="w-6 h-6 animate-spin text-[#D75D36]" />
         </div>
       </LIMSLayout>
     );
@@ -204,11 +205,11 @@ export const UserDetailPage: React.FC = () => {
   if (!user) {
     return (
       <LIMSLayout>
-        <div className="p-8 text-center font-mono space-y-4">
-          <p className="text-red-400">Personnel record not found.</p>
+        <div className="p-8 text-center space-y-4">
+          <p className="text-rose-500 text-sm font-semibold">Personnel record not found.</p>
           <button
             onClick={() => navigate('/lims/admin/users')}
-            className="px-4 py-2 rounded-lg bg-charcoal-800 text-white text-xs"
+            className="px-4 py-2 rounded-lg bg-slate-800 text-white text-xs font-semibold"
           >
             Return to User Directory
           </button>
@@ -225,10 +226,10 @@ export const UserDetailPage: React.FC = () => {
           <div className="flex items-center gap-3">
             <button
               onClick={() => navigate('/lims/admin/users')}
-              className={`p-2 rounded-lg border font-mono text-xs flex items-center gap-1.5 transition-colors ${
+              className={`p-2 rounded-lg border text-xs font-medium flex items-center gap-1.5 transition-colors ${
                 isDark
                   ? 'bg-charcoal-900 border-charcoal-800 text-charcoal-400 hover:text-white'
-                  : 'bg-white border-gray-200 text-gray-600 hover:text-charcoal-950'
+                  : 'bg-white border-slate-200 text-slate-600 hover:text-slate-900 shadow-xs'
               }`}
             >
               <ArrowLeft className="w-4 h-4" />
@@ -240,26 +241,26 @@ export const UserDetailPage: React.FC = () => {
                   {user.first_name} {user.last_name}
                 </h1>
                 <span
-                  className={`text-[10px] font-mono font-bold px-2.5 py-0.5 rounded-full border ${
+                  className={`text-[10px] font-sans font-bold px-2.5 py-0.5 rounded-full border ${
                     user.is_active
-                      ? 'bg-emerald-950/80 text-emerald-300 border-emerald-800'
-                      : 'bg-red-950/80 text-red-300 border-red-800'
+                      ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                      : 'bg-rose-50 text-rose-700 border-rose-200'
                   }`}
                 >
                   {user.is_active ? 'ACTIVE' : 'DEACTIVATED'}
                 </span>
               </div>
-              <p className="text-xs font-mono text-gray-500 dark:text-charcoal-400">
+              <p className="text-xs text-slate-500 dark:text-charcoal-400 mt-0.5">
                 {user.email} • {user.job_title || 'No Job Title'}
               </p>
             </div>
           </div>
 
           {/* Quick Actions */}
-          <div className="flex items-center gap-2 font-mono text-xs">
+          <div className="flex items-center gap-2 text-xs font-medium">
             <button
               onClick={() => navigate(`/lims/admin/users/${user.id}/edit`)}
-              className="px-3.5 py-2 rounded-lg border border-gray-300 dark:border-charcoal-700 bg-white dark:bg-charcoal-800 hover:bg-gray-50 dark:hover:bg-charcoal-700 text-charcoal dark:text-white flex items-center gap-1.5 transition-colors"
+              className="px-3.5 py-2 rounded-lg border border-slate-200 dark:border-charcoal-700 bg-white dark:bg-charcoal-800 hover:bg-slate-50 dark:hover:bg-charcoal-700 text-slate-700 dark:text-white flex items-center gap-1.5 transition-colors shadow-xs"
             >
               <Edit2 className="w-3.5 h-3.5" />
               <span>Edit Profile</span>
@@ -267,7 +268,7 @@ export const UserDetailPage: React.FC = () => {
 
             <button
               onClick={() => setIsResetPwdOpen(true)}
-              className="px-3.5 py-2 rounded-lg border border-gray-300 dark:border-charcoal-700 bg-white dark:bg-charcoal-800 hover:bg-gray-50 dark:hover:bg-charcoal-700 text-charcoal dark:text-white flex items-center gap-1.5 transition-colors"
+              className="px-3.5 py-2 rounded-lg border border-slate-200 dark:border-charcoal-700 bg-white dark:bg-charcoal-800 hover:bg-slate-50 dark:hover:bg-charcoal-700 text-slate-700 dark:text-white flex items-center gap-1.5 transition-colors shadow-xs"
             >
               <KeyRound className="w-3.5 h-3.5" />
               <span>Reset Password</span>
@@ -276,10 +277,10 @@ export const UserDetailPage: React.FC = () => {
             <button
               onClick={handleToggleActive}
               disabled={isActionLoading}
-              className={`px-3.5 py-2 rounded-lg font-bold flex items-center gap-1.5 transition-colors ${
+              className={`px-3.5 py-2 rounded-lg font-bold flex items-center gap-1.5 transition-colors shadow-xs ${
                 user.is_active
-                  ? 'bg-red-950/40 hover:bg-red-900/60 border border-red-800 text-red-300'
-                  : 'bg-emerald-950/40 hover:bg-emerald-900/60 border border-emerald-800 text-emerald-300'
+                  ? 'bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-700'
+                  : 'bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-700'
               }`}
             >
               {user.is_active ? <UserX className="w-3.5 h-3.5" /> : <UserCheck className="w-3.5 h-3.5" />}
@@ -291,32 +292,32 @@ export const UserDetailPage: React.FC = () => {
         {/* Feedback Toast */}
         {toast && (
           <div
-            className={`p-4 rounded-xl border text-xs font-mono flex items-center gap-2 ${
+            className={`p-4 rounded-xl border text-xs flex items-center gap-2 ${
               toast.type === 'success'
-                ? 'bg-emerald-950/40 border-emerald-800 text-emerald-300'
-                : 'bg-red-950/40 border-red-800 text-red-300'
+                ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                : 'bg-rose-50 border-rose-200 text-rose-800'
             }`}
           >
-            {toast.type === 'success' ? <CheckCircle2 className="w-4 h-4 shrink-0" /> : <AlertCircle className="w-4 h-4 shrink-0" />}
+            {toast.type === 'success' ? <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-600" /> : <AlertCircle className="w-4 h-4 shrink-0 text-rose-600" />}
             <span>{toast.message}</span>
           </div>
         )}
 
         {/* Navigation Tabs */}
-        <div className="flex border-b border-gray-200 dark:border-charcoal-800 font-mono text-xs">
+        <div className="flex border-b border-slate-200 dark:border-charcoal-800 text-xs font-semibold">
           <button
             onClick={() => setActiveTab('profile')}
-            className={`px-4 py-2.5 font-bold border-b-2 transition-colors ${
+            className={`px-4 py-2.5 border-b-2 transition-colors ${
               activeTab === 'profile'
-                ? 'border-industrial-orange text-industrial-orange'
-                : 'border-transparent text-gray-500 hover:text-charcoal dark:hover:text-white'
+                ? 'border-[#D75D36] text-[#D75D36]'
+                : 'border-transparent text-slate-500 hover:text-slate-800 dark:hover:text-white'
             }`}
           >
             Personnel Overview
           </button>
           <button
             onClick={() => setActiveTab('memberships')}
-            className={`px-4 py-2.5 font-bold border-b-2 transition-colors ${
+            className={`px-4 py-2.5 border-b-2 transition-colors ${
               activeTab === 'memberships'
                 ? 'border-industrial-orange text-industrial-orange'
                 : 'border-transparent text-gray-500 hover:text-charcoal dark:hover:text-white'
@@ -344,30 +345,30 @@ export const UserDetailPage: React.FC = () => {
                 isDark ? 'bg-charcoal-900/60 border-charcoal-800' : 'bg-white border-gray-200 shadow-sm'
               }`}
             >
-              <h2 className="text-xs uppercase font-mono font-bold tracking-wider text-industrial-orange flex items-center gap-2">
+              <h2 className="text-xs uppercase font-bold tracking-wider text-[#D75D36] flex items-center gap-2">
                 <User className="w-4 h-4" />
                 <span>Personnel Identity</span>
               </h2>
-              <div className="space-y-3 font-mono text-xs">
-                <div className="flex justify-between py-1 border-b border-gray-100 dark:border-charcoal-800">
-                  <span className="text-gray-400">Full Name</span>
-                  <span className="font-semibold text-charcoal dark:text-white">{user.first_name} {user.last_name}</span>
+              <div className="space-y-3 text-xs">
+                <div className="flex justify-between py-1 border-b border-slate-100 dark:border-charcoal-800">
+                  <span className="text-slate-500">Full Name</span>
+                  <span className="font-semibold text-slate-900 dark:text-white">{user.first_name} {user.last_name}</span>
                 </div>
-                <div className="flex justify-between py-1 border-b border-gray-100 dark:border-charcoal-800">
-                  <span className="text-gray-400">Email Address</span>
-                  <span className="font-semibold text-charcoal dark:text-white">{user.email}</span>
+                <div className="flex justify-between py-1 border-b border-slate-100 dark:border-charcoal-800">
+                  <span className="text-slate-500">Email Address</span>
+                  <span className="font-semibold text-slate-900 dark:text-white">{user.email}</span>
                 </div>
-                <div className="flex justify-between py-1 border-b border-gray-100 dark:border-charcoal-800">
-                  <span className="text-gray-400">Job Title</span>
-                  <span className="font-semibold text-charcoal dark:text-white">{user.job_title || '—'}</span>
+                <div className="flex justify-between py-1 border-b border-slate-100 dark:border-charcoal-800">
+                  <span className="text-slate-500">Job Title</span>
+                  <span className="font-semibold text-slate-900 dark:text-white">{user.job_title || '—'}</span>
                 </div>
-                <div className="flex justify-between py-1 border-b border-gray-100 dark:border-charcoal-800">
-                  <span className="text-gray-400">Phone Number</span>
-                  <span className="font-semibold text-charcoal dark:text-white">{user.phone_number || '—'}</span>
+                <div className="flex justify-between py-1 border-b border-slate-100 dark:border-charcoal-800">
+                  <span className="text-slate-500">Phone Number</span>
+                  <span className="font-semibold text-slate-900 dark:text-white">{user.phone_number || '—'}</span>
                 </div>
                 <div className="flex justify-between py-1">
-                  <span className="text-gray-400">Date Registered</span>
-                  <span className="font-semibold text-charcoal dark:text-white">
+                  <span className="text-slate-500">Date Registered</span>
+                  <span className="font-semibold text-slate-900 dark:text-white">
                     {new Date(user.date_joined).toLocaleDateString()}
                   </span>
                 </div>
@@ -376,37 +377,37 @@ export const UserDetailPage: React.FC = () => {
 
             <div
               className={`p-6 rounded-2xl border transition-colors space-y-4 ${
-                isDark ? 'bg-charcoal-900/60 border-charcoal-800' : 'bg-white border-gray-200 shadow-sm'
+                isDark ? 'bg-charcoal-900/60 border-charcoal-800' : 'bg-white border-slate-200 shadow-sm'
               }`}
             >
-              <h2 className="text-xs uppercase font-mono font-bold tracking-wider text-industrial-orange flex items-center gap-2">
+              <h2 className="text-xs uppercase font-bold tracking-wider text-[#D75D36] flex items-center gap-2">
                 <Shield className="w-4 h-4" />
                 <span>Laboratory Clearance & Status</span>
               </h2>
-              <div className="space-y-3 font-mono text-xs">
-                <div className="flex justify-between py-1 border-b border-gray-100 dark:border-charcoal-800">
-                  <span className="text-gray-400">Primary Role</span>
-                  <span className="font-semibold text-industrial-orange">
+              <div className="space-y-3 text-xs">
+                <div className="flex justify-between py-1 border-b border-slate-100 dark:border-charcoal-800">
+                  <span className="text-slate-500">Primary Role</span>
+                  <span className="font-semibold text-[#D75D36]">
                     {user.primary_role?.name || 'Unassigned'}
                   </span>
                 </div>
-                <div className="flex justify-between py-1 border-b border-gray-100 dark:border-charcoal-800">
-                  <span className="text-gray-400">Primary Plant / Facility</span>
-                  <span className="font-semibold text-charcoal dark:text-white">
+                <div className="flex justify-between py-1 border-b border-slate-100 dark:border-charcoal-800">
+                  <span className="text-slate-500">Primary Plant / Facility</span>
+                  <span className="font-semibold text-slate-900 dark:text-white">
                     {user.primary_facility?.name || 'Unassigned'}
                   </span>
                 </div>
-                <div className="flex justify-between py-1 border-b border-gray-100 dark:border-charcoal-800">
-                  <span className="text-gray-400">Django Technical Staff</span>
-                  <span className="font-semibold text-charcoal dark:text-white">
+                <div className="flex justify-between py-1 border-b border-slate-100 dark:border-charcoal-800">
+                  <span className="text-slate-500">Django Technical Staff</span>
+                  <span className="font-semibold text-slate-900 dark:text-white">
                     {user.is_staff ? 'YES (is_staff=True)' : 'NO (is_staff=False)'}
                   </span>
                 </div>
                 <div className="flex justify-between py-1">
-                  <span className="text-gray-400">Activation / Onboarding</span>
+                  <span className="text-slate-500">Activation / Onboarding</span>
                   <button
                     onClick={handleInviteUser}
-                    className="text-industrial-orange hover:underline flex items-center gap-1 font-bold"
+                    className="text-[#D75D36] hover:underline flex items-center gap-1 font-bold"
                   >
                     <Send className="w-3.5 h-3.5" />
                     <span>Send Setup Invitation</span>
@@ -421,12 +422,12 @@ export const UserDetailPage: React.FC = () => {
         {activeTab === 'memberships' && (
           <div className="space-y-4">
             <div className="flex items-center justify-between">
-              <h2 className="text-xs font-mono font-bold uppercase tracking-wider text-gray-500">
+              <h2 className="text-xs font-bold uppercase tracking-wider text-slate-500">
                 Active Organization & Testing Scope Memberships
               </h2>
               <button
                 onClick={() => setIsAddMembershipOpen(true)}
-                className="px-3 py-1.5 rounded-lg bg-industrial-orange hover:bg-orange-600 text-white font-mono text-xs font-bold flex items-center gap-1.5 shadow-sm transition-colors"
+                className="px-3.5 py-2 rounded-lg bg-[#D75D36] hover:bg-[#BE4D29] text-white text-xs font-semibold flex items-center gap-1.5 shadow-sm transition-colors"
               >
                 <Plus className="w-3.5 h-3.5" />
                 <span>Add Membership</span>
@@ -437,8 +438,8 @@ export const UserDetailPage: React.FC = () => {
               {user.memberships.map((m) => (
                 <div
                   key={m.id}
-                  className={`p-4 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-4 font-mono text-xs ${
-                    isDark ? 'bg-charcoal-900/60 border-charcoal-800' : 'bg-white border-gray-200 shadow-sm'
+                  className={`p-4 rounded-xl border flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-xs ${
+                    isDark ? 'bg-charcoal-900/60 border-charcoal-800' : 'bg-white border-slate-200 shadow-sm'
                   }`}
                 >
                   <div className="space-y-1">
@@ -491,28 +492,28 @@ export const UserDetailPage: React.FC = () => {
               isDark ? 'bg-charcoal-900/60 border-charcoal-800' : 'bg-white border-gray-200 shadow-sm'
             }`}
           >
-            <h2 className="text-xs uppercase font-mono font-bold tracking-wider text-industrial-orange flex items-center gap-2">
+            <h2 className="text-xs uppercase font-bold tracking-wider text-[#D75D36] flex items-center gap-2">
               <History className="w-4 h-4" />
               <span>ISO/IEC 17025 Immutable Personnel Audit Trail</span>
             </h2>
 
             {auditHistory.length === 0 ? (
-              <p className="font-mono text-xs text-gray-400 py-4 text-center">
+              <p className="text-xs text-slate-400 py-4 text-center">
                 No recorded modification events for this personnel record.
               </p>
             ) : (
-              <div className="space-y-3 font-mono text-xs">
+              <div className="space-y-3 text-xs">
                 {auditHistory.map((e) => (
                   <div
                     key={e.id}
-                    className="p-3.5 rounded-xl border border-gray-100 dark:border-charcoal-800 bg-gray-50/50 dark:bg-charcoal-950/40 space-y-1"
+                    className="p-3.5 rounded-xl border border-slate-100 dark:border-charcoal-800 bg-slate-50/50 dark:bg-charcoal-950/40 space-y-1"
                   >
-                    <div className="flex items-center justify-between text-gray-400 text-[11px]">
+                    <div className="flex items-center justify-between text-slate-400 text-[11px]">
                       <span>{new Date(e.timestamp).toLocaleString()}</span>
-                      <span className="font-semibold text-industrial-teal">{e.action}</span>
+                      <span className="font-semibold text-emerald-600 dark:text-emerald-400">{e.action}</span>
                     </div>
-                    <p className="font-semibold text-charcoal dark:text-white">{e.summary}</p>
-                    <p className="text-[10px] text-gray-500">
+                    <p className="font-semibold text-slate-900 dark:text-white">{e.summary}</p>
+                    <p className="text-[11px] text-slate-500">
                       Operator: {e.actor_email} {e.ip_address && `(${e.ip_address})`}
                     </p>
                   </div>
@@ -528,7 +529,7 @@ export const UserDetailPage: React.FC = () => {
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
           <form
             onSubmit={handleResetPassword}
-            className={`w-full max-w-md p-6 rounded-2xl border space-y-4 font-mono text-xs ${
+            className={`w-full max-w-md p-6 rounded-2xl border space-y-4 font-sans text-xs ${
               isDark ? 'bg-charcoal-900 border-charcoal-700 text-white' : 'bg-white border-gray-200 text-charcoal'
             }`}
           >
@@ -575,7 +576,7 @@ export const UserDetailPage: React.FC = () => {
         <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
           <form
             onSubmit={handleAddMembership}
-            className={`w-full max-w-lg p-6 rounded-2xl border space-y-4 font-mono text-xs ${
+            className={`w-full max-w-lg p-6 rounded-2xl border space-y-4 font-sans text-xs ${
               isDark ? 'bg-charcoal-900 border-charcoal-700 text-white' : 'bg-white border-gray-200 text-charcoal'
             }`}
           >

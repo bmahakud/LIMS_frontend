@@ -11,9 +11,9 @@ export const IndustrialLayout: React.FC = () => {
   }, [pathname]);
 
   return (
-    <div className="min-h-screen flex flex-col bg-white text-charcoal font-sans antialiased selection:bg-industrial-orange selection:text-white">
+    <div className="min-h-screen flex flex-col bg-[#F8FAFC] text-slate-900 font-sans antialiased">
       <Navbar />
-      <main className="flex-grow pt-0">
+      <main className="flex-grow">
         <Outlet />
       </main>
       <Footer />

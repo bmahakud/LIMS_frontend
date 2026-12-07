@@ -11,28 +11,20 @@ interface ThemeContextType {
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
 export const ThemeProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
-  // Default to light as primary default matching the public site's clean white aesthetic
-  const [theme, setThemeState] = useState<ThemeMode>(() => {
-    const saved = localStorage.getItem('lims_theme');
-    return (saved === 'dark' || saved === 'light') ? saved : 'light';
-  });
+  // Enforce consistent Danieli Corus Light Slate/White + Charcoal + Refractory Orange theme across all pages
+  const [theme, setThemeState] = useState<ThemeMode>('light');
 
   useEffect(() => {
-    localStorage.setItem('lims_theme', theme);
-    const root = document.documentElement;
-    if (theme === 'dark') {
-      root.classList.add('dark');
-    } else {
-      root.classList.remove('dark');
-    }
+    localStorage.setItem('lims_theme', 'light');
+    document.documentElement.classList.remove('dark');
   }, [theme]);
 
   const toggleTheme = () => {
-    setThemeState((prev) => (prev === 'light' ? 'dark' : 'light'));
+    setThemeState('light');
   };
 
-  const setTheme = (mode: ThemeMode) => {
-    setThemeState(mode);
+  const setTheme = () => {
+    setThemeState('light');
   };
 
   return (

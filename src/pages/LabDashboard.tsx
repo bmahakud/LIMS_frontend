@@ -1,597 +1,464 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
-  Package,
-  FileCheck2,
-  ListTodo,
-  CheckCircle2,
   AlertTriangle,
-  Clock,
-  ArrowRight,
-  Shield,
-  ShieldCheck,
-  ShieldAlert,
   Loader2,
-  TrendingUp,
-  Users,
-  Building2,
-  FileText,
-  FlaskConical,
-  Archive,
   Eye,
-  PlusCircle,
-  FileSearch,
-  CheckSquare,
-  BadgeAlert
+  Plus,
+  ArrowRight,
+  FileCheck2,
+  Calculator,
+  ClipboardCheck,
+  FileText,
+  Package,
+  FlaskConical,
+  Activity,
+  Building2,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { apiClient } from '../api/client';
 import { LIMSLayout } from './lims/LIMSLayout';
 
+const STATUS_BADGE: Record<string, string> = {
+  REGISTERED: 'bg-slate-100 text-slate-700 border-slate-200',
+  RECEIVED: 'bg-sky-50 text-sky-700 border-sky-200',
+  IN_PREPARATION: 'bg-amber-50 text-amber-700 border-amber-200',
+  IN_TESTING: 'bg-[#FFF4F0] text-[#B84522] border-[#FBD8CC]',
+  PENDING_REVIEW: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+  APPROVED: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  REPORTED: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+  REJECTED: 'bg-rose-50 text-rose-700 border-rose-200',
+};
+
 export const LabDashboard: React.FC = () => {
-  const { user, activeMembership, setActiveMembership } = useAuth();
+  const { user, activeMembership } = useAuth();
   const navigate = useNavigate();
 
   const [stats, setStats] = useState<any>(null);
+  const [recentSamples, setRecentSamples] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
-  const fetchDashboardStats = async () => {
-    setIsLoading(true);
-    try {
-      const facilityParam = activeMembership?.facility_id ? `?facility_id=${activeMembership.facility_id}` : '';
-      const data = await apiClient.request<any>(`/api/v1/laboratory/dashboard/stats/${facilityParam}`);
-      setStats(data);
-    } catch {
-      setStats(null);
-    } finally {
+  useEffect(() => {
+    const loadDashboard = async () => {
+      setIsLoading(true);
+      try {
+        const facilityParam = activeMembership?.facility_id
+          ? `?facility_id=${activeMembership.facility_id}`
+          : '';
+        const [statsData, samplesData] = await Promise.all([
+          apiClient.request<any>(`/api/v1/laboratory/dashboard/stats/${facilityParam}`),
+          apiClient.request<any>('/api/v1/samples/samples/?limit=8'),
+        ]);
+        setStats(statsData);
+        setRecentSamples(samplesData.results || samplesData || []);
+      } catch {
+        setStats(null);
+        setRecentSamples([]);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+    if (activeMembership) {
+      loadDashboard();
+    } else {
       setIsLoading(false);
     }
-  };
-
-  useEffect(() => {
-    fetchDashboardStats();
   }, [activeMembership]);
 
-  // Safe State: User has no active laboratory membership
   if (!activeMembership || !user?.memberships || user.memberships.length === 0) {
     return (
       <LIMSLayout>
-        <div className="max-w-xl mx-auto py-16 text-center space-y-4 font-mono">
-          <div className="w-12 h-12 mx-auto rounded-full bg-amber-500/10 border border-amber-500/30 flex items-center justify-center text-amber-500">
+        <div className="max-w-lg mx-auto py-16 text-center space-y-4 bg-white rounded-xl border border-slate-200 p-8 shadow-sm">
+          <div className="w-12 h-12 mx-auto rounded-full bg-amber-50 border border-amber-200 flex items-center justify-center text-amber-700">
             <AlertTriangle className="w-6 h-6" />
           </div>
-          <h1 className="text-lg font-bold text-charcoal-900 dark:text-white uppercase tracking-wider">
+          <h1 className="text-xl font-bold text-slate-900 tracking-tight">
             No Active Laboratory Access Assigned
           </h1>
-          <p className="text-xs text-gray-500 dark:text-charcoal-400 leading-relaxed">
-            Your personnel account ({user?.email}) is enrolled, but does not currently hold an active operational role or facility membership. Contact your Danieli Corus Super Administrator to assign security clearance.
+          <p className="text-sm text-slate-600 leading-relaxed">
+            Your account ({user?.email}) does not currently hold an active facility membership. Contact your Super Administrator to assign a role.
           </p>
-          <div className="pt-2">
-            <span className="text-[10px] px-3 py-1 rounded bg-gray-100 dark:bg-charcoal-800 border border-gray-200 dark:border-charcoal-700 text-gray-500">
-              ISO/IEC 17025 Clearance: Restricted
-            </span>
-          </div>
         </div>
       </LIMSLayout>
     );
   }
 
   const roleType = activeMembership.role.role_type;
-  const facilityName = activeMembership.facility_name || 'Primary Plant';
+  const facilityName = activeMembership.facility_name || 'Refractory Testing Lab';
 
   return (
     <LIMSLayout>
-      <div className="space-y-8 max-w-7xl mx-auto font-sans">
-        {/* Top Operational Banner */}
-        <div className="bg-white dark:bg-charcoal-900 border border-gray-200 dark:border-charcoal-800 rounded-2xl p-6 sm:p-8 relative overflow-hidden shadow-sm dark:shadow-xl transition-colors">
-          <div className="absolute right-0 top-0 w-96 h-full bg-gradient-to-l from-industrial-orange/10 dark:from-industrial-orange/15 to-transparent pointer-events-none" />
-          <div className="relative z-10 max-w-3xl space-y-2">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-industrial-orange/10 border border-industrial-orange/20 text-industrial-orange text-xs font-mono font-semibold">
-                <span className="w-2 h-2 rounded-full bg-industrial-orange animate-pulse" />
-                Procedure R-01 • {activeMembership.role.name}
-              </span>
-              <span className="text-xs font-mono px-2.5 py-0.5 rounded bg-gray-100 dark:bg-charcoal-800 border border-gray-200 dark:border-charcoal-700 text-gray-600 dark:text-charcoal-300">
-                {facilityName}
-              </span>
+      <div className="max-w-7xl mx-auto space-y-6">
+        {/* Executive Header Banner with Danieli Refractory Accent */}
+        <div className="bg-gradient-to-r from-white via-white to-[#FFF4F0]/40 rounded-xl border border-slate-200 border-l-4 border-l-[#D75D36] shadow-xs p-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-[#FFF4F0] border border-[#FBD8CC] text-[#B84522] text-xs font-semibold mb-2 shadow-2xs">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#D75D36]" />
+              <span>{activeMembership.role.name}</span>
+              <span className="text-slate-300">•</span>
+              <span>{facilityName}</span>
             </div>
-
-            <h1 className="text-2xl sm:text-3xl font-heading font-black text-charcoal-900 dark:text-white tracking-tight">
+            <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
               Welcome, {user?.first_name} {user?.last_name}
             </h1>
-            <p className="text-xs sm:text-sm font-mono text-gray-600 dark:text-charcoal-300 leading-relaxed">
-              Active laboratory session bound to <strong className="text-charcoal-900 dark:text-white">{facilityName}</strong>. Real-time synchronisation with PostgreSQL immutable ISO/IEC 17025 metrology ledger.
+            <p className="text-sm text-slate-500 mt-1">
+              Real-time laboratory testing operations, sample tracking, and quality release.
             </p>
+          </div>
+          <div className="flex items-center gap-3">
+            {['SUPER_ADMIN', 'LAB_MANAGER', 'SAMPLE_CLERK', 'INSPECTOR'].includes(roleType) && (
+              <button
+                onClick={() => navigate('/lims/samples/new')}
+                className="h-10 px-5 rounded-lg bg-[#D75D36] hover:bg-[#BE4D29] text-white text-sm font-semibold inline-flex items-center justify-center gap-2 shadow-xs hover:shadow transition-all"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Register Sample</span>
+              </button>
+            )}
+            <button
+              onClick={() => navigate('/lims/receipt')}
+              className="h-10 px-4 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-sm font-semibold inline-flex items-center justify-center gap-2 shadow-2xs transition-colors"
+            >
+              <FileCheck2 className="w-4 h-4 text-slate-500" />
+              <span>Intake Receipt</span>
+            </button>
+          </div>
+        </div>
 
-            {/* Multiple Memberships Selector */}
-            {user.memberships.length > 1 && (
-              <div className="pt-2 flex items-center gap-2 font-mono text-xs">
-                <span className="text-gray-400">Switch Operating Scope:</span>
-                <select
-                  value={activeMembership.id}
-                  onChange={(e) => {
-                    const found = user.memberships.find(m => m.id === e.target.value);
-                    if (found) setActiveMembership(found);
-                  }}
-                  className="px-2.5 py-1 rounded-lg border border-gray-300 dark:border-charcoal-700 bg-gray-50 dark:bg-charcoal-800 text-charcoal dark:text-white text-xs outline-none"
-                >
-                  {user.memberships.filter(m => m.is_active).map(m => (
-                    <option key={m.id} value={m.id}>
-                      {m.role.name} — {m.facility_name || 'Primary Plant'}
-                    </option>
-                  ))}
-                </select>
+        {/* Executive Metric Cards (4 Key Operational Indicators) */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+          {/* 1. Total Samples */}
+          <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs hover:shadow-sm transition-all flex flex-col justify-between">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                Total Samples
+              </span>
+              <div className="w-8 h-8 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center">
+                <Package className="w-4 h-4" />
+              </div>
+            </div>
+            <div className="mt-3">
+              <p className="text-3xl font-bold text-slate-900 tabular-nums">
+                {isLoading ? '—' : stats?.samples?.total ?? 0}
+              </p>
+              <p className="text-[11px] text-slate-400 font-medium mt-0.5">Enrolled laboratory records</p>
+            </div>
+          </div>
+
+          {/* 2. In Testing & Preparation */}
+          <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs hover:border-[#FBD8CC] hover:shadow-sm transition-all flex flex-col justify-between">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                In Testing &amp; Prep
+              </span>
+              <div className="w-8 h-8 rounded-lg bg-[#FFF4F0] text-[#D75D36] flex items-center justify-center">
+                <FlaskConical className="w-4 h-4" />
+              </div>
+            </div>
+            <div className="mt-3">
+              <p className="text-3xl font-bold text-[#D75D36] tabular-nums">
+                {isLoading ? '—' : stats?.samples?.in_testing ?? 0}
+              </p>
+              <p className="text-[11px] text-slate-400 font-medium mt-0.5">Physical &amp; thermal tests</p>
+            </div>
+          </div>
+
+          {/* 3. Pending Quality Approval */}
+          <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs hover:border-amber-200 hover:shadow-sm transition-all flex flex-col justify-between">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                Pending QA Review
+              </span>
+              <div className="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center">
+                <ClipboardCheck className="w-4 h-4" />
+              </div>
+            </div>
+            <div className="mt-3">
+              <p className="text-3xl font-bold text-amber-600 tabular-nums">
+                {isLoading ? '—' : stats?.role_stats?.decisions_pending_approver ?? 0}
+              </p>
+              <p className="text-[11px] text-slate-400 font-medium mt-0.5">Awaiting signatory release</p>
+            </div>
+          </div>
+
+          {/* 4. Certificates Issued */}
+          <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs hover:border-emerald-200 hover:shadow-sm transition-all flex flex-col justify-between">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                Certificates Issued
+              </span>
+              <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
+                <FileCheck2 className="w-4 h-4" />
+              </div>
+            </div>
+            <div className="mt-3">
+              <p className="text-3xl font-bold text-emerald-700 tabular-nums">
+                {isLoading ? '—' : stats?.quality?.reports_issued ?? 0}
+              </p>
+              <p className="text-[11px] text-slate-400 font-medium mt-0.5">Approved test certificates</p>
+            </div>
+          </div>
+        </div>
+
+        {/* Two-Column Operational Workspace */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {/* Left Panel: Operational Workflow Pipeline */}
+          <div className="lg:col-span-4 space-y-6">
+            <div className="bg-white rounded-xl border border-slate-200 shadow-xs p-6 space-y-4">
+              <div>
+                <span className="text-xs font-semibold uppercase tracking-wider text-[#D75D36]">
+                  Testing Operations
+                </span>
+                <h2 className="text-lg font-bold text-slate-900 tracking-tight mt-0.5">
+                  Workflow Pipeline
+                </h2>
+                <div className="accent-rule mt-3" />
+              </div>
+
+              <p className="text-xs text-slate-500">
+                Standard 5-stage laboratory execution from sample arrival to certified report release.
+              </p>
+
+              <div className="space-y-2 pt-1">
+                {[
+                  { stage: '1', title: 'Intake & Inspection', desc: 'Condition verified & barcoded', count: stats?.samples?.total ?? 0, path: '/lims/receipt' },
+                  { stage: '2', title: 'Work Order Dispatch', desc: 'Assigned to physical/thermal bay', count: stats?.work_orders?.in_progress ?? 0, path: '/lims/work-orders' },
+                  { stage: '3', title: 'Instrumental Testing', desc: 'Physical, mechanical & chemical runs', count: stats?.samples?.in_testing ?? 0, path: '/lims/results' },
+                  { stage: '4', title: 'Quality Review & Approval', desc: 'Verified against Danieli standards', count: stats?.role_stats?.decisions_pending_approver ?? 0, path: '/lims/qa-review' },
+                  { stage: '5', title: 'Certificate Issuance', desc: 'Official ISO/IEC 17025 test report', count: stats?.quality?.reports_issued ?? 0, path: '/lims/reports' },
+                ].map((step) => (
+                  <div
+                    key={step.stage}
+                    onClick={() => navigate(step.path)}
+                    className="group p-3 rounded-xl border border-slate-200/80 bg-slate-50/60 hover:bg-white hover:border-[#D75D36]/40 hover:shadow-xs transition-all flex items-center justify-between gap-3 cursor-pointer"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <span className="w-7 h-7 rounded-lg bg-white border border-slate-200 group-hover:border-[#FBD8CC] group-hover:bg-[#FFF4F0] text-slate-700 group-hover:text-[#D75D36] text-xs font-bold flex items-center justify-center shrink-0 transition-colors shadow-2xs">
+                        {step.stage}
+                      </span>
+                      <div className="min-w-0">
+                        <p className="text-xs font-bold text-slate-900 group-hover:text-[#D75D36] transition-colors truncate">
+                          {step.title}
+                        </p>
+                        <p className="text-[11px] text-slate-500 truncate">{step.desc}</p>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-white border border-slate-200 text-slate-700 tabular-nums shadow-2xs group-hover:border-slate-300">
+                        {step.count}
+                      </span>
+                      <ArrowRight className="w-3.5 h-3.5 text-slate-300 group-hover:text-[#D75D36] transition-colors" />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          {/* Right Panel: Live Recent Samples Table */}
+          <div className="lg:col-span-8 bg-white rounded-xl border border-slate-200 shadow-xs p-6 space-y-4">
+            <div className="flex items-end justify-between gap-4">
+              <div>
+                <span className="text-xs font-semibold uppercase tracking-wider text-[#D75D36]">
+                  Live Sample Queue
+                </span>
+                <h2 className="text-lg font-bold text-slate-900 tracking-tight mt-0.5">
+                  Recent Laboratory Samples
+                </h2>
+              </div>
+              <button
+                onClick={() => navigate('/lims/samples')}
+                className="text-xs font-semibold text-[#D75D36] hover:text-[#BE4D29] hover:underline transition-colors inline-flex items-center gap-1"
+              >
+                <span>View Sample Registry</span>
+                <ArrowRight className="w-3.5 h-3.5" />
+              </button>
+            </div>
+            <div className="accent-rule" />
+
+            {isLoading ? (
+              <div className="py-20 flex flex-col items-center justify-center gap-2 text-sm text-slate-500">
+                <Loader2 className="w-6 h-6 animate-spin text-[#D75D36]" />
+                <span className="font-medium">Loading laboratory records...</span>
+              </div>
+            ) : recentSamples.length === 0 ? (
+              <div className="py-14 px-4 text-center">
+                <div className="max-w-md mx-auto space-y-3">
+                  <div className="w-12 h-12 rounded-xl bg-slate-100 text-slate-500 flex items-center justify-center mx-auto shadow-2xs">
+                    <Package className="w-6 h-6" />
+                  </div>
+                  <div>
+                    <h3 className="text-base font-bold text-slate-900">
+                      No Samples in the Testing Queue
+                    </h3>
+                    <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+                      The database is clean. Follow the 8-step workflow in the sidebar, or jump straight into registering your first sample.
+                    </p>
+                  </div>
+                  <div className="pt-2 flex flex-col sm:flex-row items-center justify-center gap-2.5">
+                    <button
+                      onClick={() => navigate('/lims/vendors')}
+                      className="w-full sm:w-auto h-10 px-4 rounded-lg bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 text-xs font-semibold inline-flex items-center justify-center gap-1.5 shadow-2xs transition-colors"
+                    >
+                      <Building2 className="w-3.5 h-3.5 text-slate-500" />
+                      <span>Step 1: Onboard Vendor</span>
+                    </button>
+                    <button
+                      onClick={() => navigate('/lims/samples/new')}
+                      className="w-full sm:w-auto h-10 px-5 rounded-lg bg-[#D75D36] hover:bg-[#BE4D29] text-white text-xs font-bold inline-flex items-center justify-center gap-2 shadow-xs transition-colors"
+                    >
+                      <Plus className="w-4 h-4" />
+                      <span>Step 3: Register Sample</span>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            ) : (
+              <div className="overflow-x-auto -mx-6 px-6 sm:mx-0 sm:px-0">
+                <table className="w-full text-left border-collapse min-w-[540px]">
+                  <thead>
+                    <tr className="border-b border-slate-200 text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                      <th className="py-3 pr-4">CRC / Sample</th>
+                      <th className="py-3 px-4">Lot &amp; Quality</th>
+                      <th className="py-3 px-4">Project</th>
+                      <th className="py-3 px-4">Status</th>
+                      <th className="py-3 pl-4 text-right">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 text-sm">
+                    {recentSamples.map((s) => (
+                      <tr key={s.id} className="hover:bg-slate-50 transition-colors">
+                        <td className="py-3.5 pr-4 whitespace-nowrap">
+                          <span className="inline-block px-2.5 py-0.5 rounded bg-[#FFF4F0] border border-[#FBD8CC] text-[#B84522] font-mono text-xs font-semibold">
+                            {s.crc_code || s.sample_code}
+                          </span>
+                          {s.crc_code && (
+                            <span className="block text-xs text-slate-400 font-mono mt-0.5">
+                              {s.sample_code}
+                            </span>
+                          )}
+                        </td>
+                        <td className="py-3.5 px-4">
+                          <span className="font-medium text-slate-900 block">{s.material_name}</span>
+                          <span className="text-xs text-slate-500">{s.lot_number}</span>
+                        </td>
+                        <td className="py-3.5 px-4 font-mono text-xs text-slate-600">
+                          {s.project_code}
+                        </td>
+                        <td className="py-3.5 px-4 whitespace-nowrap">
+                          <span
+                            className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-semibold border ${
+                              STATUS_BADGE[s.status] || 'bg-slate-100 text-slate-700 border-slate-200'
+                            }`}
+                          >
+                            {s.status.replace(/_/g, ' ')}
+                          </span>
+                        </td>
+                        <td className="py-3.5 pl-4 text-right whitespace-nowrap">
+                          <button
+                            onClick={() => navigate(`/lims/samples/${s.id}`)}
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-slate-200 bg-white hover:border-[#D75D36] hover:text-[#D75D36] text-xs font-medium text-slate-700 transition-colors"
+                          >
+                            <Eye className="w-3.5 h-3.5" />
+                            <span>View</span>
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
             )}
           </div>
         </div>
 
-        {/* Database Metric Counters */}
-        <div>
-          <div className="text-[11px] font-mono uppercase tracking-wider text-gray-500 dark:text-charcoal-400 font-bold mb-3">
-            Real-Time Database Metrics ({facilityName})
-          </div>
-
-          {isLoading ? (
-            <div className="py-10 flex flex-col items-center justify-center text-gray-500 dark:text-charcoal-400 font-mono text-xs gap-3">
-              <Loader2 className="w-6 h-6 animate-spin text-industrial-orange" />
-              <span>Querying Database Metrics...</span>
-            </div>
-          ) : (
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4 font-mono">
-              <div
-                onClick={() => navigate('/lims/samples')}
-                className="p-5 bg-white dark:bg-charcoal-900 border border-gray-200 dark:border-charcoal-800 hover:border-industrial-orange/60 rounded-xl transition-all cursor-pointer group shadow-xs hover:shadow-md"
-              >
-                <div className="flex items-center justify-between text-xs text-gray-500 dark:text-charcoal-400 mb-2 font-medium">
-                  <span>Total Lots</span>
-                  <Package className="w-4 h-4 text-industrial-orange" />
-                </div>
-                <div className="text-2xl font-bold text-charcoal-900 dark:text-white group-hover:text-industrial-orange transition-colors">
-                  {stats?.samples?.total || 0}
-                </div>
-                <div className="text-[10px] text-gray-400 dark:text-charcoal-500 mt-1">
-                  {stats?.samples?.in_testing || 0} in active testing
-                </div>
+        {/* Phase 3 KPI Analytics: TAT, Rejection Rate, Vendor Scorecards & Instrument Utilisation */}
+        {stats && (
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-4">
+              <div>
+                <span className="text-xs font-semibold uppercase tracking-wider text-[#D75D36]">
+                  Turnaround &amp; Quality KPIs
+                </span>
+                <h2 className="text-base font-bold text-slate-900 mt-0.5">
+                  TAT &amp; Rejection Rate
+                </h2>
               </div>
-
-              <div
-                onClick={() => navigate('/lims/receipt')}
-                className="p-5 bg-white dark:bg-charcoal-900 border border-gray-200 dark:border-charcoal-800 hover:border-industrial-teal/60 rounded-xl transition-all cursor-pointer group shadow-xs hover:shadow-md"
-              >
-                <div className="flex items-center justify-between text-xs text-gray-500 dark:text-charcoal-400 mb-2 font-medium">
-                  <span>Received Lots</span>
-                  <FileCheck2 className="w-4 h-4 text-industrial-teal" />
+              <div className="grid grid-cols-2 gap-3">
+                <div className="p-3.5 rounded-lg bg-slate-50 border border-slate-200">
+                  <p className="text-[11px] font-semibold text-slate-500 uppercase">Avg TAT</p>
+                  <p className="text-xl font-bold text-slate-900 mt-1">
+                    {stats.turnaround_time?.average_tat_days ?? 0}d
+                  </p>
+                  <p className="text-[11px] text-emerald-700 mt-0.5">
+                    {stats.turnaround_time?.sla_compliance_pct ?? 100}% SLA on-time
+                  </p>
                 </div>
-                <div className="text-2xl font-bold text-charcoal-900 dark:text-white group-hover:text-industrial-teal transition-colors">
-                  {stats?.samples?.received || 0}
-                </div>
-                <div className="text-[10px] text-gray-400 dark:text-charcoal-500 mt-1">
-                  {stats?.samples?.awaiting_receipt || 0} awaiting delivery
-                </div>
-              </div>
-
-              <div
-                onClick={() => navigate('/lims/work-orders')}
-                className="p-5 bg-white dark:bg-charcoal-900 border border-gray-200 dark:border-charcoal-800 hover:border-blue-500/60 rounded-xl transition-all cursor-pointer group shadow-xs hover:shadow-md"
-              >
-                <div className="flex items-center justify-between text-xs text-gray-500 dark:text-charcoal-400 mb-2 font-medium">
-                  <span>Work Orders</span>
-                  <ListTodo className="w-4 h-4 text-blue-500" />
-                </div>
-                <div className="text-2xl font-bold text-charcoal-900 dark:text-white group-hover:text-blue-500 transition-colors">
-                  {stats?.work_orders?.active || 0}
-                </div>
-                <div className="text-[10px] text-gray-400 dark:text-charcoal-500 mt-1">
-                  {stats?.work_orders?.total || 0} total scheduled
-                </div>
-              </div>
-
-              <div
-                onClick={() => navigate('/lims/reports')}
-                className="p-5 bg-white dark:bg-charcoal-900 border border-gray-200 dark:border-charcoal-800 hover:border-emerald-500/60 rounded-xl transition-all cursor-pointer group shadow-xs hover:shadow-md"
-              >
-                <div className="flex items-center justify-between text-xs text-gray-500 dark:text-charcoal-400 mb-2 font-medium">
-                  <span>Certificates Issued</span>
-                  <CheckCircle2 className="w-4 h-4 text-emerald-500" />
-                </div>
-                <div className="text-2xl font-bold text-emerald-600 dark:text-emerald-400">
-                  {stats?.quality?.reports_issued || 0}
-                </div>
-                <div className="text-[10px] text-gray-400 dark:text-charcoal-500 mt-1">
-                  ISO 17025 SHA-256 sealed
+                <div className="p-3.5 rounded-lg bg-slate-50 border border-slate-200">
+                  <p className="text-[11px] font-semibold text-slate-500 uppercase">Rejection Rate</p>
+                  <p className="text-xl font-bold text-slate-900 mt-1">
+                    {stats.phase3_kpis?.rejection_rate_pct ?? 0}%
+                  </p>
+                  <p className="text-[11px] text-slate-500 mt-0.5">
+                    {stats.phase3_kpis?.rejected_decisions ?? 0} of {stats.phase3_kpis?.total_decisions ?? 0} decided
+                  </p>
                 </div>
               </div>
             </div>
-          )}
-        </div>
 
-        {/* ================= ROLE-AWARE OPERATIONAL WORKBENCH ================= */}
-        <div className="border border-gray-200 dark:border-charcoal-800 rounded-2xl p-6 bg-white dark:bg-charcoal-900/60 shadow-xs transition-colors space-y-4">
-          <div className="flex items-center justify-between border-b pb-3 border-gray-100 dark:border-charcoal-800">
-            <div>
-              <h2 className="text-sm font-mono uppercase tracking-wider text-charcoal-900 dark:text-white font-bold flex items-center gap-2">
-                <Shield className="w-4 h-4 text-industrial-orange" />
-                <span>Operational Priority Console: {activeMembership.role.name}</span>
-              </h2>
-              <p className="text-xs font-mono text-gray-500 dark:text-charcoal-400">
-                Authorized workflow tasks driven by verified PostgreSQL database states.
-              </p>
+            <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-3">
+              <div>
+                <span className="text-xs font-semibold uppercase tracking-wider text-[#D75D36]">
+                  Supplier Quality
+                </span>
+                <h2 className="text-base font-bold text-slate-900 mt-0.5">
+                  Vendor Scorecard
+                </h2>
+              </div>
+              {(stats.phase3_kpis?.vendor_scorecard || []).length === 0 ? (
+                <p className="text-xs text-slate-500 py-4">No vendor samples recorded yet.</p>
+              ) : (
+                <div className="space-y-2.5">
+                  {(stats.phase3_kpis?.vendor_scorecard || []).map((v: any, idx: number) => (
+                    <div key={idx} className="flex items-center justify-between text-xs border-b border-slate-100 pb-2 last:border-0">
+                      <span className="font-medium text-slate-800 truncate pr-2">{v.vendor_name}</span>
+                      <span className="font-mono text-slate-600 shrink-0">
+                        {v.approved_samples}/{v.total_samples} ({v.pass_rate_pct}%)
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+
+            <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-3">
+              <div>
+                <span className="text-xs font-semibold uppercase tracking-wider text-[#D75D36]">
+                  Asset Telemetry
+                </span>
+                <h2 className="text-base font-bold text-slate-900 mt-0.5">
+                  Instrument Utilisation
+                </h2>
+              </div>
+              {(stats.phase3_kpis?.instrument_utilization || []).length === 0 ? (
+                <p className="text-xs text-slate-500 py-4">No instruments registered yet.</p>
+              ) : (
+                <div className="space-y-2.5">
+                  {(stats.phase3_kpis?.instrument_utilization || []).map((inst: any, idx: number) => (
+                    <div key={idx} className="flex items-center justify-between text-xs border-b border-slate-100 pb-2 last:border-0">
+                      <span className="font-medium text-slate-800 truncate pr-2">
+                        <span className="font-mono text-[#B84522]">{inst.asset_tag}</span> • {inst.name}
+                      </span>
+                      <span className="font-mono font-semibold text-slate-700 shrink-0">
+                        {inst.runs_count} run(s)
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </div>
-
-          {/* 1. SUPER_ADMIN Task Card */}
-          {roleType === 'SUPER_ADMIN' && (
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 font-mono text-xs">
-              <div
-                onClick={() => navigate('/lims/admin/users')}
-                className="p-4 rounded-xl border border-gray-200 dark:border-charcoal-800 bg-gray-50 dark:bg-charcoal-900 hover:border-industrial-orange/60 cursor-pointer space-y-2 group"
-              >
-                <div className="flex items-center justify-between font-bold text-sm text-charcoal-900 dark:text-white group-hover:text-industrial-orange">
-                  <span>User & RBAC Governance</span>
-                  <Users className="w-4 h-4 text-industrial-orange" />
-                </div>
-                <p className="text-gray-500 text-[11px]">
-                  {stats?.role_stats?.users_active || 0} of {stats?.role_stats?.users_total || 0} users active. Manage accounts & roles.
-                </p>
-                <span className="text-industrial-orange font-bold text-[10px] flex items-center gap-1">Open User Management →</span>
-              </div>
-
-              <div
-                onClick={() => navigate('/lims/admin/users/new')}
-                className="p-4 rounded-xl border border-gray-200 dark:border-charcoal-800 bg-gray-50 dark:bg-charcoal-900 hover:border-industrial-orange/60 cursor-pointer space-y-2 group"
-              >
-                <div className="flex items-center justify-between font-bold text-sm text-charcoal-900 dark:text-white group-hover:text-industrial-orange">
-                  <span>Provision Personnel</span>
-                  <PlusCircle className="w-4 h-4 text-industrial-orange" />
-                </div>
-                <p className="text-gray-500 text-[11px]">
-                  Enrol new laboratory operator and assign facility & security scope.
-                </p>
-                <span className="text-industrial-orange font-bold text-[10px] flex items-center gap-1">Register New User →</span>
-              </div>
-
-              <div
-                onClick={() => navigate('/lims/reports')}
-                className="p-4 rounded-xl border border-gray-200 dark:border-charcoal-800 bg-gray-50 dark:bg-charcoal-900 hover:border-industrial-orange/60 cursor-pointer space-y-2 group"
-              >
-                <div className="flex items-center justify-between font-bold text-sm text-charcoal-900 dark:text-white group-hover:text-industrial-orange">
-                  <span>Audit Trail & Records</span>
-                  <CheckCircle2 className="w-4 h-4 text-industrial-teal" />
-                </div>
-                <p className="text-gray-500 text-[11px]">
-                  {stats?.role_stats?.audit_events_recent || 0} total immutable audit events logged.
-                </p>
-                <span className="text-industrial-teal font-bold text-[10px] flex items-center gap-1">Inspect Audit Records →</span>
-              </div>
-            </div>
-          )}
-
-          {/* 2. FACILITY_MANAGER Task Card */}
-          {roleType === 'FACILITY_MANAGER' && (
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 font-mono text-xs">
-              <div
-                onClick={() => navigate('/lims/projects')}
-                className="p-4 rounded-xl border border-gray-200 dark:border-charcoal-800 bg-gray-50 dark:bg-charcoal-900 hover:border-blue-500 cursor-pointer space-y-2 group"
-              >
-                <div className="flex items-center justify-between font-bold text-sm text-charcoal-900 dark:text-white group-hover:text-blue-500">
-                  <span>Blast Furnace Campaigns</span>
-                  <Building2 className="w-4 h-4 text-blue-500" />
-                </div>
-                <p className="text-gray-500 text-[11px]">
-                  Track active steelmaker client relining campaigns and facility capacity.
-                </p>
-                <span className="text-blue-500 font-bold text-[10px] flex items-center gap-1">View Campaigns →</span>
-              </div>
-
-              <div
-                onClick={() => navigate('/lims/vendors')}
-                className="p-4 rounded-xl border border-gray-200 dark:border-charcoal-800 bg-gray-50 dark:bg-charcoal-900 hover:border-blue-500 cursor-pointer space-y-2 group"
-              >
-                <div className="flex items-center justify-between font-bold text-sm text-charcoal-900 dark:text-white group-hover:text-blue-500">
-                  <span>Refractory Vendors</span>
-                  <Package className="w-4 h-4 text-blue-500" />
-                </div>
-                <p className="text-gray-500 text-[11px]">
-                  Audit certified manufacturers (RHI, Vesuvius) supplying refractory brick lots.
-                </p>
-                <span className="text-blue-500 font-bold text-[10px] flex items-center gap-1">Vendor Registry →</span>
-              </div>
-
-              <div
-                onClick={() => navigate('/lims/reports')}
-                className="p-4 rounded-xl border border-gray-200 dark:border-charcoal-800 bg-gray-50 dark:bg-charcoal-900 hover:border-blue-500 cursor-pointer space-y-2 group"
-              >
-                <div className="flex items-center justify-between font-bold text-sm text-charcoal-900 dark:text-white group-hover:text-blue-500">
-                  <span>Plant QA Reports</span>
-                  <FileText className="w-4 h-4 text-blue-500" />
-                </div>
-                <p className="text-gray-500 text-[11px]">
-                  {stats?.quality?.reports_issued || 0} completed plant acceptance certificates.
-                </p>
-                <span className="text-blue-500 font-bold text-[10px] flex items-center gap-1">Review Reports →</span>
-              </div>
-            </div>
-          )}
-
-          {/* 3. LAB_MANAGER Task Card */}
-          {roleType === 'LAB_MANAGER' && (
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 font-mono text-xs">
-              <div
-                onClick={() => navigate('/lims/work-orders')}
-                className="p-4 rounded-xl border border-gray-200 dark:border-charcoal-800 bg-gray-50 dark:bg-charcoal-900 hover:border-industrial-orange cursor-pointer space-y-2 group"
-              >
-                <div className="flex items-center justify-between font-bold text-sm text-charcoal-900 dark:text-white group-hover:text-industrial-orange">
-                  <span>Test Allocations</span>
-                  <ListTodo className="w-4 h-4 text-industrial-orange" />
-                </div>
-                <p className="text-gray-500 text-[11px]">
-                  {stats?.work_orders?.active || 0} active work orders requiring technician dispatch.
-                </p>
-                <span className="text-industrial-orange font-bold text-[10px] flex items-center gap-1">Manage Work Orders →</span>
-              </div>
-
-              <div
-                onClick={() => navigate('/lims/tests')}
-                className="p-4 rounded-xl border border-gray-200 dark:border-charcoal-800 bg-gray-50 dark:bg-charcoal-900 hover:border-industrial-orange cursor-pointer space-y-2 group"
-              >
-                <div className="flex items-center justify-between font-bold text-sm text-charcoal-900 dark:text-white group-hover:text-industrial-orange">
-                  <span>13-Test Master Catalogue</span>
-                  <FlaskConical className="w-4 h-4 text-industrial-orange" />
-                </div>
-                <p className="text-gray-500 text-[11px]">
-                  Configure ASTM/ISO testing limits, calibration tolerances, and furnace rigs.
-                </p>
-                <span className="text-industrial-orange font-bold text-[10px] flex items-center gap-1">Inspect Test Protocol →</span>
-              </div>
-
-              <div
-                onClick={() => navigate('/lims/samples')}
-                className="p-4 rounded-xl border border-gray-200 dark:border-charcoal-800 bg-gray-50 dark:bg-charcoal-900 hover:border-industrial-orange cursor-pointer space-y-2 group"
-              >
-                <div className="flex items-center justify-between font-bold text-sm text-charcoal-900 dark:text-white group-hover:text-industrial-orange">
-                  <span>Sample Inventory</span>
-                  <Package className="w-4 h-4 text-industrial-orange" />
-                </div>
-                <p className="text-gray-500 text-[11px]">
-                  {stats?.samples?.in_testing || 0} specimens currently under physical or thermal testing.
-                </p>
-                <span className="text-industrial-orange font-bold text-[10px] flex items-center gap-1">View Sample Tracking →</span>
-              </div>
-            </div>
-          )}
-
-          {/* 4. SAMPLE_CLERK Task Card */}
-          {roleType === 'SAMPLE_CLERK' && (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 font-mono text-xs">
-              <div
-                onClick={() => navigate('/lims/samples/new')}
-                className="p-4 rounded-xl border border-gray-200 dark:border-charcoal-800 bg-gray-50 dark:bg-charcoal-900 hover:border-industrial-orange cursor-pointer space-y-2 group"
-              >
-                <div className="flex items-center justify-between font-bold text-sm text-charcoal-900 dark:text-white group-hover:text-industrial-orange">
-                  <span>Register Incoming Refractory Lot</span>
-                  <PlusCircle className="w-4 h-4 text-industrial-orange" />
-                </div>
-                <p className="text-gray-500 text-[11px]">
-                  Intake refractory brick shipment, assign specimen lot codes, and record pallet packaging.
-                </p>
-                <span className="text-industrial-orange font-bold text-[10px] flex items-center gap-1">Register New Sample →</span>
-              </div>
-
-              <div
-                onClick={() => navigate('/lims/receipt')}
-                className="p-4 rounded-xl border border-gray-200 dark:border-charcoal-800 bg-gray-50 dark:bg-charcoal-900 hover:border-industrial-orange cursor-pointer space-y-2 group"
-              >
-                <div className="flex items-center justify-between font-bold text-sm text-charcoal-900 dark:text-white group-hover:text-industrial-orange">
-                  <span>Intake Delivery Receipts</span>
-                  <FileCheck2 className="w-4 h-4 text-industrial-orange" />
-                </div>
-                <p className="text-gray-500 text-[11px]">
-                  {stats?.samples?.awaiting_receipt || 0} shipments awaiting formal physical receiving inspection.
-                </p>
-                <span className="text-industrial-orange font-bold text-[10px] flex items-center gap-1">Process Intake Receipt →</span>
-              </div>
-            </div>
-          )}
-
-          {/* 5. INSPECTOR Task Card */}
-          {roleType === 'INSPECTOR' && (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 font-mono text-xs">
-              <div
-                onClick={() => navigate('/lims/receipt')}
-                className="p-4 rounded-xl border border-gray-200 dark:border-charcoal-800 bg-gray-50 dark:bg-charcoal-900 hover:border-amber-500 cursor-pointer space-y-2 group"
-              >
-                <div className="flex items-center justify-between font-bold text-sm text-charcoal-900 dark:text-white group-hover:text-amber-500">
-                  <span>Visual & Physical Inspection</span>
-                  <FileSearch className="w-4 h-4 text-amber-500" />
-                </div>
-                <p className="text-gray-500 text-[11px]">
-                  Record spalling, corner chips, dimensions, and bulk non-conformances on received bricks.
-                </p>
-                <span className="text-amber-500 font-bold text-[10px] flex items-center gap-1">Inspect Delivery Queue →</span>
-              </div>
-
-              <div
-                onClick={() => navigate('/lims/samples')}
-                className="p-4 rounded-xl border border-gray-200 dark:border-charcoal-800 bg-gray-50 dark:bg-charcoal-900 hover:border-amber-500 cursor-pointer space-y-2 group"
-              >
-                <div className="flex items-center justify-between font-bold text-sm text-charcoal-900 dark:text-white group-hover:text-amber-500">
-                  <span>Held / Quarantined Specimens</span>
-                  <AlertTriangle className="w-4 h-4 text-amber-500" />
-                </div>
-                <p className="text-gray-500 text-[11px]">
-                  {stats?.samples?.held_damaged || 0} specimens quarantined due to physical defects or damage.
-                </p>
-                <span className="text-amber-500 font-bold text-[10px] flex items-center gap-1">Review Quarantined Lots →</span>
-              </div>
-            </div>
-          )}
-
-          {/* 6. LAB_TECHNICIAN Task Card */}
-          {roleType === 'LAB_TECHNICIAN' && (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 font-mono text-xs">
-              <div
-                onClick={() => navigate('/lims/work-orders')}
-                className="p-4 rounded-xl border border-gray-200 dark:border-charcoal-800 bg-gray-50 dark:bg-charcoal-900 hover:border-teal-500 cursor-pointer space-y-2 group"
-              >
-                <div className="flex items-center justify-between font-bold text-sm text-charcoal-900 dark:text-white group-hover:text-teal-500">
-                  <span>Assigned Work Orders & Test Benches</span>
-                  <ListTodo className="w-4 h-4 text-teal-500" />
-                </div>
-                <p className="text-gray-500 text-[11px]">
-                  {stats?.role_stats?.technician_assigned_wos || 0} testing work orders currently allocated to your bench.
-                </p>
-                <span className="text-teal-500 font-bold text-[10px] flex items-center gap-1">Open Assigned Work Orders →</span>
-              </div>
-
-              <div
-                onClick={() => navigate('/lims/tests')}
-                className="p-4 rounded-xl border border-gray-200 dark:border-charcoal-800 bg-gray-50 dark:bg-charcoal-900 hover:border-teal-500 cursor-pointer space-y-2 group"
-              >
-                <div className="flex items-center justify-between font-bold text-sm text-charcoal-900 dark:text-white group-hover:text-teal-500">
-                  <span>Procedure R-01 Metrology Entry</span>
-                  <FlaskConical className="w-4 h-4 text-teal-500" />
-                </div>
-                <p className="text-gray-500 text-[11px]">
-                  Record test readings: Bulk Density / Apparent Porosity, CCS, RUL, Creep in Compression.
-                </p>
-                <span className="text-teal-500 font-bold text-[10px] flex items-center gap-1">Enter Test Results →</span>
-              </div>
-            </div>
-          )}
-
-          {/* 7. QA_REVIEWER Task Card */}
-          {roleType === 'QA_REVIEWER' && (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 font-mono text-xs">
-              <div
-                onClick={() => navigate('/lims/tests')}
-                className="p-4 rounded-xl border border-gray-200 dark:border-charcoal-800 bg-gray-50 dark:bg-charcoal-900 hover:border-rose-500 cursor-pointer space-y-2 group"
-              >
-                <div className="flex items-center justify-between font-bold text-sm text-charcoal-900 dark:text-white group-hover:text-rose-500">
-                  <span>Statistical QA Review Queue</span>
-                  <CheckSquare className="w-4 h-4 text-rose-500" />
-                </div>
-                <p className="text-gray-500 text-[11px]">
-                  Verify metrology results against ISO/ASTM acceptance tolerances. Segregated from Approver role.
-                </p>
-                <span className="text-rose-500 font-bold text-[10px] flex items-center gap-1">Verify Test Results →</span>
-              </div>
-
-              <div
-                onClick={() => navigate('/lims/reports')}
-                className="p-4 rounded-xl border border-gray-200 dark:border-charcoal-800 bg-gray-50 dark:bg-charcoal-900 hover:border-rose-500 cursor-pointer space-y-2 group"
-              >
-                <div className="flex items-center justify-between font-bold text-sm text-charcoal-900 dark:text-white group-hover:text-rose-500">
-                  <span>QA Deviations & Tolerance Limits</span>
-                  <BadgeAlert className="w-4 h-4 text-rose-500" />
-                </div>
-                <p className="text-gray-500 text-[11px]">
-                  {stats?.quality?.deviations_recorded || 0} recorded measurement deviations logged in audit trail.
-                </p>
-                <span className="text-rose-500 font-bold text-[10px] flex items-center gap-1">Review Deviations →</span>
-              </div>
-            </div>
-          )}
-
-          {/* 8. AUTHORIZED_APPROVER Task Card */}
-          {roleType === 'AUTHORIZED_APPROVER' && (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 font-mono text-xs">
-              <div
-                onClick={() => navigate('/lims/reports')}
-                className="p-4 rounded-xl border border-amber-800/80 bg-amber-950/20 hover:border-amber-600 cursor-pointer space-y-2 group"
-              >
-                <div className="flex items-center justify-between font-bold text-sm text-amber-300 group-hover:text-amber-200">
-                  <span>Scientific Sign-Off Queue (ISO/IEC 17025)</span>
-                  <ShieldCheck className="w-4 h-4 text-amber-400" />
-                </div>
-                <p className="text-amber-400/80 text-[11px]">
-                  Authorize and apply cryptographic SHA-256 seal to final Procedure R-01 Certificate of Analysis.
-                </p>
-                <span className="text-amber-300 font-bold text-[10px] flex items-center gap-1">Open Sign-Off Queue →</span>
-              </div>
-
-              <div
-                onClick={() => navigate('/lims/samples')}
-                className="p-4 rounded-xl border border-gray-200 dark:border-charcoal-800 bg-gray-50 dark:bg-charcoal-900 hover:border-amber-500 cursor-pointer space-y-2 group"
-              >
-                <div className="flex items-center justify-between font-bold text-sm text-charcoal-900 dark:text-white group-hover:text-amber-400">
-                  <span>Final Sample Acceptance Decisions</span>
-                  <CheckCircle2 className="w-4 h-4 text-amber-400" />
-                </div>
-                <p className="text-gray-500 text-[11px]">
-                  {stats?.samples?.approved || 0} specimen lots successfully approved and certified for blast furnace lining.
-                </p>
-                <span className="text-amber-400 font-bold text-[10px] flex items-center gap-1">Inspect Certified Lots →</span>
-              </div>
-            </div>
-          )}
-
-          {/* 9. REPORT_COORDINATOR Task Card */}
-          {roleType === 'REPORT_COORDINATOR' && (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 font-mono text-xs">
-              <div
-                onClick={() => navigate('/lims/reports')}
-                className="p-4 rounded-xl border border-gray-200 dark:border-charcoal-800 bg-gray-50 dark:bg-charcoal-900 hover:border-purple-500 cursor-pointer space-y-2 group"
-              >
-                <div className="flex items-center justify-between font-bold text-sm text-charcoal-900 dark:text-white group-hover:text-purple-400">
-                  <span>CRC Dossier Compilation</span>
-                  <FileText className="w-4 h-4 text-purple-400" />
-                </div>
-                <p className="text-gray-500 text-[11px]">
-                  Consolidate verified test runs into client-ready blast furnace quality dossiers.
-                </p>
-                <span className="text-purple-400 font-bold text-[10px] flex items-center gap-1">Manage Report Dossiers →</span>
-              </div>
-
-              <div
-                onClick={() => navigate('/lims/projects')}
-                className="p-4 rounded-xl border border-gray-200 dark:border-charcoal-800 bg-gray-50 dark:bg-charcoal-900 hover:border-purple-500 cursor-pointer space-y-2 group"
-              >
-                <div className="flex items-center justify-between font-bold text-sm text-charcoal-900 dark:text-white group-hover:text-purple-400">
-                  <span>Client Relining Packages</span>
-                  <Building2 className="w-4 h-4 text-purple-400" />
-                </div>
-                <p className="text-gray-500 text-[11px]">
-                  Package refractory lots by project campaigns (e.g., Tata Steel IJmuiden BF6).
-                </p>
-                <span className="text-purple-400 font-bold text-[10px] flex items-center gap-1">Open Client Projects →</span>
-              </div>
-            </div>
-          )}
-
-          {/* 10. STORAGE_CUSTODIAN Task Card */}
-          {roleType === 'STORAGE_CUSTODIAN' && (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 font-mono text-xs">
-              <div
-                onClick={() => navigate('/lims/samples')}
-                className="p-4 rounded-xl border border-gray-200 dark:border-charcoal-800 bg-gray-50 dark:bg-charcoal-900 hover:border-teal-500 cursor-pointer space-y-2 group"
-              >
-                <div className="flex items-center justify-between font-bold text-sm text-charcoal-900 dark:text-white group-hover:text-teal-400">
-                  <span>Core Archive & Long-Term Retain Lockers</span>
-                  <Archive className="w-4 h-4 text-teal-400" />
-                </div>
-                <p className="text-gray-500 text-[11px]">
-                  {stats?.samples?.archived || 0} specimen retain cores secured in temperature-controlled archive racks.
-                </p>
-                <span className="text-teal-400 font-bold text-[10px] flex items-center gap-1">Manage Storage Archives →</span>
-              </div>
-
-              <div
-                onClick={() => navigate('/lims/receipt')}
-                className="p-4 rounded-xl border border-gray-200 dark:border-charcoal-800 bg-gray-50 dark:bg-charcoal-900 hover:border-teal-500 cursor-pointer space-y-2 group"
-              >
-                <div className="flex items-center justify-between font-bold text-sm text-charcoal-900 dark:text-white group-hover:text-teal-400">
-                  <span>Chain-of-Custody Transfers</span>
-                  <FileCheck2 className="w-4 h-4 text-teal-400" />
-                </div>
-                <p className="text-gray-500 text-[11px]">
-                  Record physical custody handoffs between testing bays and storage racks.
-                </p>
-                <span className="text-teal-400 font-bold text-[10px] flex items-center gap-1">Custody Log →</span>
-              </div>
-            </div>
-          )}
-        </div>
+        )}
       </div>
     </LIMSLayout>
   );
