@@ -1,106 +1,180 @@
 import React, { useState, useEffect } from 'react';
-import { FileText, Download, ShieldCheck, Loader2, CheckCircle2 } from 'lucide-react';
+import { FileText, Download, Loader2, CheckCircle2 } from 'lucide-react';
 import { apiClient } from '../../api/client';
 import { LIMSLayout } from './LIMSLayout';
+import { TablePagination } from '../../components/common/TablePagination';
+
+const API_BASE_URL = (import.meta as any).env?.VITE_API_URL || 'http://localhost:8000';
 
 export const ReportsListPage: React.FC = () => {
   const [reports, setReports] = useState<any[]>([]);
+  const [crcReports, setCrcReports] = useState<any[]>([]);
+  const [reportPage, setReportPage] = useState(1);
+  const [crcPage, setCrcPage] = useState(1);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    fetchReports();
+    const fetchAll = async () => {
+      setIsLoading(true);
+      try {
+        const [indData, crcData] = await Promise.all([
+          apiClient.request<any>('/api/v1/reports/reports/'),
+          apiClient.request<any>('/api/v1/reports/crc/'),
+        ]);
+        setReports(indData.results || indData || []);
+        setCrcReports(crcData.results || crcData || []);
+      } catch {
+        setReports([]);
+        setCrcReports([]);
+      } finally {
+        setIsLoading(false);
+      }
+    };
+    fetchAll();
   }, []);
 
-  const fetchReports = async () => {
-    setIsLoading(true);
-    try {
-      const data = await apiClient.request<any>('/api/v1/reports/reports/');
-      setReports(data.results || data || []);
-    } catch {
-      setReports([]);
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  const downloadPdf = (id: string) => {
-    const url = `http://localhost:8000/api/v1/reports/reports/${id}/pdf/`;
-    window.open(url, '_blank');
+  const downloadPdf = (type: 'reports' | 'crc', id: string) => {
+    window.open(`${API_BASE_URL}/api/v1/reports/${type}/${id}/pdf/`, '_blank');
   };
 
   return (
     <LIMSLayout>
-      <div className="space-y-6 max-w-7xl mx-auto font-mono text-xs">
-        {/* Header */}
-        <div className="bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-slate-800 rounded-2xl p-6 sm:p-7 shadow-xs dark:shadow-md transition-colors">
-          <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-teal-50 dark:bg-teal-500/15 border border-teal-200 dark:border-teal-500/30 text-teal-800 dark:text-teal-300 text-[11px] font-semibold tracking-wider uppercase mb-2">
-            <FileText className="w-3.5 h-3.5" />
-            <span>ISO/IEC 17025 Accredited Registry</span>
-          </div>
-          <h1 className="text-2xl sm:text-3xl font-heading font-black tracking-tight text-charcoal-900 dark:text-white">
-            Inspection Certificates & CRC Reports
+      <div className="max-w-7xl mx-auto space-y-6">
+        <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-5 sm:p-6">
+          <span className="text-xs font-semibold uppercase tracking-wider text-[#D75D36]">
+            ISO/IEC 17025 Accredited Archive
+          </span>
+          <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight mt-1">
+            CRC Certificates &amp; Test Reports
           </h1>
-          <p className="text-xs sm:text-sm font-sans text-slate-500 dark:text-slate-400 mt-1 max-w-2xl leading-relaxed">
-            Formal ISO/IEC 17025 accredited refractory certificates and digital seals released under Procedure R-01 §5.
+          <p className="text-sm text-slate-500 mt-1">
+            Official signed Ceramics Research Centre (CRC) certificates with immutable SHA-256 verification seals.
           </p>
         </div>
 
-        {/* Certificate Table */}
-        <div className="bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-xs dark:shadow-md transition-colors">
+        {/* Individual Sample Certificates */}
+        <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-4">
+          <div>
+            <h2 className="text-lg font-bold text-slate-900 tracking-tight">
+              Individual Sample Certificates ({reports.length})
+            </h2>
+            <div className="accent-rule mt-2" />
+          </div>
+
           {isLoading ? (
-            <div className="py-20 flex flex-col items-center justify-center text-slate-400 gap-3">
-              <Loader2 className="w-7 h-7 animate-spin text-industrial-orange" />
-              <span>Querying Certificate Archive...</span>
+            <div className="py-16 flex flex-col items-center gap-2 text-sm text-slate-500">
+              <Loader2 className="w-6 h-6 animate-spin text-[#D75D36]" />
+              <span>Loading certificates...</span>
             </div>
           ) : reports.length === 0 ? (
-            <div className="py-16 text-center text-slate-400 font-mono text-xs">
-              <FileText className="w-10 h-10 text-slate-300 dark:text-slate-600 mx-auto mb-3" />
-              <p className="font-semibold text-charcoal-700 dark:text-charcoal-300">No released inspection certificates in database.</p>
-            </div>
+            <p className="py-12 text-center text-sm text-slate-500">
+              No signed certificates released yet. Approve verified results under <strong>QA &amp; Approval</strong> to issue a certificate.
+            </p>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
+            <div className="overflow-x-auto -mx-6 px-6 sm:mx-0 sm:px-0">
+              <table className="w-full text-left border-collapse text-sm min-w-[680px]">
                 <thead>
-                  <tr className="bg-slate-50/80 dark:bg-slate-900/80 border-b border-slate-200 dark:border-slate-800 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                    <th className="py-3 px-5">Certificate Reference</th>
-                    <th className="py-3 px-5">Sample Code</th>
-                    <th className="py-3 px-5">Authorized Approver</th>
-                    <th className="py-3 px-5">SHA-256 Digital Seal</th>
-                    <th className="py-3 px-5">Release Status</th>
-                    <th className="py-3 px-5 text-right">PDF Certificate</th>
+                  <tr className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                    <th className="py-3 px-4">Certificate No.</th>
+                    <th className="py-3 px-4">Sample / CRC</th>
+                    <th className="py-3 px-4">Authorized Approver</th>
+                    <th className="py-3 px-4">SHA-256 Seal</th>
+                    <th className="py-3 px-4">Status</th>
+                    <th className="py-3 px-4 text-right">PDF</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 dark:divide-slate-800/70">
-                  {reports.map((r, idx) => (
-                    <tr key={r.id} className={idx % 2 === 0 ? 'bg-white dark:bg-[#1E293B]' : 'bg-slate-50/50 dark:bg-slate-900/30'}>
-                      <td className="py-3.5 px-5 font-bold text-charcoal-900 dark:text-white font-mono">{r.report_number}</td>
-                      <td className="py-3.5 px-5 font-semibold text-slate-700 dark:text-slate-300 font-mono">{r.sample_code}</td>
-                      <td className="py-3.5 px-5 text-slate-700 dark:text-slate-300 font-sans">{r.approver_name || 'Dr. Elena Rostova'}</td>
-                      <td className="py-3.5 px-5 font-mono text-[10px] text-slate-500 dark:text-slate-400">
-                        {r.sha256_hash ? `${r.sha256_hash.slice(0, 16)}...` : '4f8e91a27b8c...'}
+                <tbody className="divide-y divide-slate-100">
+                  {reports.slice((reportPage - 1) * 10, reportPage * 10).map((r) => (
+                    <tr key={r.id} className="hover:bg-slate-50">
+                      <td className="py-3.5 px-4 font-mono text-xs font-semibold text-[#B84522]">{r.report_number}</td>
+                      <td className="py-3.5 px-4 font-mono text-xs text-slate-800">
+                        {r.sample_code} {r.crc_code ? `(${r.crc_code})` : ''}
                       </td>
-                      <td className="py-3.5 px-5">
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-teal-50 text-teal-800 border border-teal-200 dark:bg-teal-500/20 dark:text-teal-300 dark:border-teal-500/30">
-                          <CheckCircle2 className="w-3 h-3 text-teal-600 dark:text-teal-400" />
-                          <span>RELEASED</span>
+                      <td className="py-3.5 px-4 text-slate-800">{r.issued_by_name || '—'}</td>
+                      <td className="py-3.5 px-4 font-mono text-xs text-slate-500">
+                        {r.sha256_hash ? `${r.sha256_hash.slice(0, 16)}…` : '—'}
+                      </td>
+                      <td className="py-3.5 px-4">
+                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                          {r.status}
                         </span>
                       </td>
-                      <td className="py-3.5 px-5 text-right">
+                      <td className="py-3.5 px-4 text-right">
                         <button
-                          onClick={() => downloadPdf(r.id)}
-                          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-industrial-orange/10 border border-industrial-orange/20 text-industrial-orange hover:bg-industrial-orange hover:text-white font-semibold transition-all active:scale-[0.98]"
+                          onClick={() => downloadPdf('reports', r.id)}
+                          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#D75D36] hover:bg-[#BE4D29] text-white text-xs font-semibold transition-colors"
                         >
                           <Download className="w-3.5 h-3.5" />
-                          <span>Download PDF</span>
+                          PDF
                         </button>
                       </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
+              <TablePagination
+                currentPage={reportPage}
+                totalItems={reports.length}
+                pageSize={10}
+                onPageChange={setReportPage}
+              />
             </div>
           )}
         </div>
+
+        {/* Consolidated Multi-Sample CRC Certificates */}
+        {crcReports.length > 0 && (
+          <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-4">
+            <div>
+              <h2 className="text-lg font-bold text-slate-900 tracking-tight">
+                Consolidated Multi-Sample CRC Reports ({crcReports.length})
+              </h2>
+              <div className="accent-rule mt-2" />
+            </div>
+
+            <div className="overflow-x-auto -mx-6 px-6 sm:mx-0 sm:px-0">
+              <table className="w-full text-left border-collapse text-sm min-w-[640px]">
+                <thead>
+                  <tr className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                    <th className="py-3 px-4">CRC Number</th>
+                    <th className="py-3 px-4">Project</th>
+                    <th className="py-3 px-4">Approved By</th>
+                    <th className="py-3 px-4">SHA-256 Seal</th>
+                    <th className="py-3 px-4 text-right">PDF</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {crcReports.slice((crcPage - 1) * 10, crcPage * 10).map((c) => (
+                    <tr key={c.id} className="hover:bg-slate-50">
+                      <td className="py-3.5 px-4 font-mono text-xs font-semibold text-[#B84522]">{c.crc_number}</td>
+                      <td className="py-3.5 px-4 font-mono text-xs text-slate-800">{c.project_code}</td>
+                      <td className="py-3.5 px-4 text-slate-800">{c.approved_by_name || '—'}</td>
+                      <td className="py-3.5 px-4 font-mono text-xs text-slate-500">
+                        {c.sha256_hash ? `${c.sha256_hash.slice(0, 16)}…` : '—'}
+                      </td>
+                      <td className="py-3.5 px-4 text-right">
+                        <button
+                          onClick={() => downloadPdf('crc', c.id)}
+                          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-[#D75D36] hover:bg-[#BE4D29] text-white text-xs font-semibold transition-colors"
+                        >
+                          <FileText className="w-3.5 h-3.5" />
+                          Download CRC PDF
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <TablePagination
+                currentPage={crcPage}
+                totalItems={crcReports.length}
+                pageSize={10}
+                onPageChange={setCrcPage}
+              />
+            </div>
+          </div>
+        )}
       </div>
     </LIMSLayout>
   );

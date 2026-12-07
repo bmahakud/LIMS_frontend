@@ -156,7 +156,7 @@ export const UserCreatePage: React.FC = () => {
         <div className="flex items-center gap-3">
           <button
             onClick={() => navigate('/lims/admin/users')}
-            className={`p-2 rounded-lg border font-mono text-xs flex items-center gap-1.5 transition-colors ${
+            className={`p-2 rounded-lg border font-sans text-xs flex items-center gap-1.5 transition-colors ${
               isDark
                 ? 'bg-charcoal-900 border-charcoal-800 text-charcoal-400 hover:text-white hover:bg-charcoal-800'
                 : 'bg-white border-gray-200 text-gray-600 hover:text-charcoal-950 hover:bg-gray-50'
@@ -170,7 +170,7 @@ export const UserCreatePage: React.FC = () => {
               <UserPlus className="w-5 h-5 text-industrial-orange" />
               Register New Laboratory Personnel
             </h1>
-            <p className="text-xs font-mono text-gray-500 dark:text-charcoal-400">
+            <p className="text-xs font-sans text-gray-500 dark:text-charcoal-400">
               Provision user account, establish initial facility scope, and assign verified RBAC role.
             </p>
           </div>
@@ -178,13 +178,13 @@ export const UserCreatePage: React.FC = () => {
 
         {/* Feedback Alerts */}
         {errorMsg && (
-          <div className="p-4 rounded-xl bg-red-950/40 border border-red-800 text-red-300 text-xs font-mono flex items-center gap-2">
+          <div className="p-4 rounded-xl bg-red-950/40 border border-red-800 text-red-300 text-xs font-sans flex items-center gap-2">
             <AlertCircle className="w-4 h-4 text-red-400 shrink-0" />
             <span>{errorMsg}</span>
           </div>
         )}
         {successMsg && (
-          <div className="p-4 rounded-xl bg-emerald-950/40 border border-emerald-800 text-emerald-300 text-xs font-mono flex items-center gap-2">
+          <div className="p-4 rounded-xl bg-emerald-950/40 border border-emerald-800 text-emerald-300 text-xs font-sans flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />
             <span>{successMsg}</span>
           </div>
@@ -193,16 +193,17 @@ export const UserCreatePage: React.FC = () => {
         {/* Main Provisioning Form Card */}
         <form
           onSubmit={handleSubmit}
+          autoComplete="off"
           className={`p-6 rounded-2xl border transition-colors space-y-6 ${
             isDark ? 'bg-charcoal-900/60 border-charcoal-800' : 'bg-white border-gray-200 shadow-sm'
           }`}
         >
           {/* Section 1: Identity & Profile */}
           <div className="space-y-4">
-            <h2 className="text-xs uppercase font-mono font-bold tracking-wider text-industrial-orange flex items-center gap-2">
+            <h2 className="text-xs uppercase font-sans font-bold tracking-wider text-industrial-orange flex items-center gap-2">
               <span>01.</span> Identity & Contact Information
             </h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 font-mono text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 font-sans text-xs">
               <div>
                 <label className="block mb-1 text-gray-500 dark:text-charcoal-400 font-semibold">
                   First Name <span className="text-industrial-orange">*</span>
@@ -243,10 +244,11 @@ export const UserCreatePage: React.FC = () => {
                   <Mail className="w-4 h-4 absolute left-3 top-2.5 text-gray-400 pointer-events-none" />
                   <input
                     type="email"
+                    name="new_personnel_email"
+                    autoComplete="off"
                     required
                     value={form.email}
                     onChange={e => setForm({ ...form, email: e.target.value })}
-                    placeholder="j.vandermeer@danieli-corus.com"
                     className={`w-full pl-9 pr-3 py-2 rounded-lg border outline-none transition-colors ${
                       isDark ? 'bg-charcoal-950 border-charcoal-700 text-white' : 'bg-gray-50 border-gray-300 text-charcoal'
                     }`}
@@ -262,11 +264,12 @@ export const UserCreatePage: React.FC = () => {
                   <Lock className="w-4 h-4 absolute left-3 top-2.5 text-gray-400 pointer-events-none" />
                   <input
                     type={showPassword ? 'text' : 'password'}
+                    name="new_personnel_password"
+                    autoComplete="new-password"
                     required
                     minLength={10}
                     value={form.password}
                     onChange={e => setForm({ ...form, password: e.target.value })}
-                    placeholder="Minimum 10 characters"
                     className={`w-full pl-9 pr-10 py-2 rounded-lg border outline-none transition-colors ${
                       isDark ? 'bg-charcoal-950 border-charcoal-700 text-white' : 'bg-gray-50 border-gray-300 text-charcoal'
                     }`}
@@ -323,10 +326,10 @@ export const UserCreatePage: React.FC = () => {
 
           {/* Section 2: Organization & Testing Facility Scope */}
           <div className="space-y-4">
-            <h2 className="text-xs uppercase font-mono font-bold tracking-wider text-industrial-orange flex items-center gap-2">
-              <span>02.</span> Enterprise & Testing Facility Scope
+            <h2 className="text-xs uppercase font-sans font-bold tracking-wider text-industrial-orange flex items-center gap-2">
+              <span>02.</span> Enterprise &amp; Testing Facility Scope
             </h2>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 font-mono text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 font-sans text-xs">
               <div>
                 <label className="block mb-1 text-gray-500 dark:text-charcoal-400 font-semibold">
                   Enterprise Organization
@@ -391,10 +394,10 @@ export const UserCreatePage: React.FC = () => {
 
           {/* Section 3: Security Role & Activation State */}
           <div className="space-y-4">
-            <h2 className="text-xs uppercase font-mono font-bold tracking-wider text-industrial-orange flex items-center gap-2">
-              <span>03.</span> Security Role & Account Status
+            <h2 className="text-xs uppercase font-sans font-bold tracking-wider text-industrial-orange flex items-center gap-2">
+              <span>03.</span> Security Role &amp; Account Status
             </h2>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 font-mono text-xs">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 font-sans text-xs">
               <div>
                 <label className="block mb-1 text-gray-500 dark:text-charcoal-400 font-semibold">
                   Assigned Security Role <span className="text-industrial-orange">*</span>
@@ -433,7 +436,7 @@ export const UserCreatePage: React.FC = () => {
 
             {/* Controlled Delegation Justification for Authorized Approver */}
             {isAuthorizedApprover && (
-              <div className="p-4 rounded-xl border border-amber-800/80 bg-amber-950/30 text-amber-300 font-mono text-xs space-y-2">
+              <div className="p-4 rounded-xl border border-amber-800/80 bg-amber-950/30 text-amber-300 font-sans text-xs space-y-2">
                 <div className="flex items-center gap-2 font-bold">
                   <Shield className="w-4 h-4 text-amber-400" />
                   <span>Controlled Delegation: ISO/IEC 17025 Qualification Justification Required</span>
@@ -456,7 +459,7 @@ export const UserCreatePage: React.FC = () => {
           </div>
 
           {/* Form Action Controls */}
-          <div className="pt-4 flex items-center justify-end gap-3 font-mono text-xs">
+          <div className="pt-4 flex items-center justify-end gap-3 font-sans text-xs">
             <button
               type="button"
               onClick={() => navigate('/lims/admin/users')}

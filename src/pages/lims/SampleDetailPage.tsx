@@ -1,12 +1,30 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import {
-  Package, ArrowLeft, Loader2, AlertCircle, CheckCircle2,
-  FileCheck2, Scissors, Shield, Layers, Calendar, User, Building2,
-  ExternalLink, Lock, Flame, Scale
+  ArrowLeft,
+  Loader2,
+  FileCheck2,
+  Scissors,
+  QrCode,
+  ClipboardList,
+  RefreshCw,
+  Printer,
+  CheckCircle2,
+  BookOpen,
+  Info,
+  HelpCircle,
+  Layers,
+  Sparkles,
 } from 'lucide-react';
 import { apiClient, ApiError } from '../../api/client';
 import { LIMSLayout } from './LIMSLayout';
+import { TablePagination } from '../../components/common/TablePagination';
+import {
+  TEST_CATALOGUE,
+  R01_TESTS,
+  TEST_PRESETS,
+  inferPresetKey,
+} from '../../constants/testPresets';
 
 export const SampleDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -15,12 +33,31 @@ export const SampleDetailPage: React.FC = () => {
   const [sample, setSample] = useState<any>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState('');
-  
-  // Specimen cutting modal
+  const [specimenPage, setSpecimenPage] = useState(1);
+
+  // QR Label Modal
+  const [qrData, setQrData] = useState<any>(null);
+  const [showQrModal, setShowQrModal] = useState(false);
+
+  // Specimen Cutting Modal
   const [isPreparing, setIsPreparing] = useState(false);
-  const [cuttingCount, setCuttingCount] = useState(4);
-  const [cuttingGeometry, setCuttingGeometry] = useState('Cylinder 50mm dia x 50mm h (CCS / BD / AP)');
+  const [cuttingCount, setCuttingCount] = useState(2);
+  const [cuttingGeometry, setCuttingGeometry] = useState('Standard Test Specimen (Procedure R-01 — BD, AP, CCS, PLC)');
   const [isSubmittingCutting, setIsSubmittingCutting] = useState(false);
+
+  // R-01 Digital Test Checklist Modal
+  const [showChecklistModal, setShowChecklistModal] = useState(false);
+  const [selectedPresetKey, setSelectedPresetKey] = useState('STANDARD_R01');
+  const [isCustomizingTests, setIsCustomizingTests] = useState(false);
+  const [selectedTests, setSelectedTests] = useState<string[]>(['AP', 'BD', 'CCS', 'PLC', 'CHEMICAL_ANALYSIS']);
+  const [plcTemp, setPlcTemp] = useState('1500');
+  const [plcHours, setPlcHours] = useState('5.0');
+  const [checklistSaving, setChecklistSaving] = useState(false);
+
+  // Retest Modal
+  const [showRetestModal, setShowRetestModal] = useState(false);
+  const [retestReason, setRetestReason] = useState('');
+  const [retestSaving, setRetestSaving] = useState(false);
 
   useEffect(() => {
     fetchSample();
@@ -31,10 +68,34 @@ export const SampleDetailPage: React.FC = () => {
     try {
       const data = await apiClient.request<any>(`/api/v1/samples/samples/${id}/`);
       setSample(data);
+      if (data.test_checklist?.tests_selected?.length) {
+        setSelectedTests(data.test_checklist.tests_selected);
+        if (data.test_checklist.plc_temp_c) setPlcTemp(String(data.test_checklist.plc_temp_c));
+        if (data.test_checklist.plc_soaking_hours) setPlcHours(String(data.test_checklist.plc_soaking_hours));
+      } else {
+        const inferredKey = inferPresetKey(data.sample_category || 'BRICKS', data.material_name || '');
+        const preset = TEST_PRESETS.find((p) => p.key === inferredKey);
+        setSelectedPresetKey(inferredKey);
+        if (preset) {
+          setSelectedTests(preset.tests);
+          setPlcTemp(preset.plcTemp);
+          setPlcHours(preset.plcHours);
+        }
+      }
     } catch {
-      setErrorMessage('Could not load sample record from laboratory database.');
+      setErrorMessage('Could not load sample record.');
     } finally {
       setIsLoading(false);
+    }
+  };
+
+  const openQrLabel = async () => {
+    try {
+      const data = await apiClient.request<any>(`/api/v1/samples/samples/${id}/qr-label/`);
+      setQrData(data);
+      setShowQrModal(true);
+    } catch (err) {
+      alert(err instanceof ApiError ? err.message : 'Unable to generate QR label.');
     }
   };
 
@@ -49,277 +110,764 @@ export const SampleDetailPage: React.FC = () => {
           geometry: cuttingGeometry,
           length_mm: 50.0,
           width_mm: 50.0,
-          height_mm: 50.0
+          height_mm: 50.0,
         }),
       });
       setIsPreparing(false);
       await fetchSample();
     } catch (err) {
-      if (err instanceof ApiError) {
-        alert(err.message);
-      } else {
-        alert('Failed to prepare specimens.');
-      }
+      alert(err instanceof ApiError ? err.message : 'Failed to prepare specimens.');
     } finally {
       setIsSubmittingCutting(false);
     }
   };
 
-  const getStatusBadge = (status: string) => {
-    switch (status) {
-      case 'REGISTERED':
-        return <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-sky-50 text-sky-700 border border-sky-200 dark:bg-sky-500/15 dark:text-sky-300 dark:border-sky-500/30">Registered</span>;
-      case 'RECEIVED':
-        return <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:border-emerald-500/30">Received</span>;
-      case 'PREPARATION':
-        return <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:border-amber-500/30">Preparation</span>;
-      case 'TESTING':
-        return <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-orange-50 text-industrial-orange border border-orange-200 dark:bg-industrial-orange/15 dark:text-industrial-orange dark:border-industrial-orange/30">Active Testing</span>;
-      case 'REPORT_ISSUED':
-        return <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-teal-50 text-teal-800 border border-teal-200 dark:bg-teal-500/20 dark:text-teal-300 dark:border-teal-500/30">Report Issued</span>;
-      default:
-        return <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-gray-100 text-gray-700 border border-gray-200 dark:bg-charcoal-800 dark:text-charcoal-300 dark:border-charcoal-700">{status}</span>;
+  const handleSaveChecklist = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setChecklistSaving(true);
+    try {
+      await apiClient.request(`/api/v1/samples/samples/${id}/checklist/`, {
+        method: 'POST',
+        body: JSON.stringify({
+          tests_selected: selectedTests,
+          plc_temp_c: plcTemp ? parseInt(plcTemp) : null,
+          plc_soaking_hours: plcHours || null,
+          chemical_elements: selectedTests.includes('CHEMICAL_ANALYSIS')
+            ? ['Al2O3', 'SiO2', 'Fe2O3', 'TiO2', 'K2O', 'Na2O', 'CaO', 'MgO', 'P2O5']
+            : [],
+          testing_standards_followed: 'Danieli Corus / ISO Standards',
+        }),
+      });
+      setShowChecklistModal(false);
+      await fetchSample();
+    } catch (err) {
+      alert(err instanceof ApiError ? err.message : 'Failed to save test checklist.');
+    } finally {
+      setChecklistSaving(false);
     }
+  };
+
+  const handleSpawnRetest = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setRetestSaving(true);
+    try {
+      const created = await apiClient.request<any>(`/api/v1/samples/samples/${id}/retest/`, {
+        method: 'POST',
+        body: JSON.stringify({ reason: retestReason }),
+      });
+      setShowRetestModal(false);
+      navigate(`/lims/samples/${created.id}`);
+    } catch (err) {
+      alert(err instanceof ApiError ? err.message : 'Failed to create linked retest.');
+    } finally {
+      setRetestSaving(false);
+    }
+  };
+
+  const toggleTest = (code: string) => {
+    setSelectedTests((prev) =>
+      prev.includes(code) ? prev.filter((c) => c !== code) : [...prev, code]
+    );
   };
 
   return (
     <LIMSLayout>
       <div className="max-w-6xl mx-auto space-y-6">
-        {/* Breadcrumb Navigation */}
-        <nav aria-label="Breadcrumb" className="flex items-center gap-2 font-mono text-xs text-slate-500 dark:text-slate-400">
-          <Link to="/lims/samples" className="hover:text-industrial-orange transition-colors flex items-center gap-1.5">
-            <ArrowLeft className="w-3.5 h-3.5" />
-            <span>Sample Registry</span>
-          </Link>
-          <span className="text-slate-300 dark:text-charcoal-700">/</span>
-          <span className="text-charcoal-900 dark:text-white font-semibold">Sample Profile</span>
-        </nav>
+        <Link
+          to="/lims/samples"
+          className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-600 hover:text-[#D75D36] transition-colors"
+        >
+          <ArrowLeft className="w-4 h-4" />
+          <span>Back to Sample Registry</span>
+        </Link>
 
         {isLoading ? (
-          <div className="py-24 flex flex-col items-center justify-center text-slate-400 font-mono text-xs gap-3">
-            <Loader2 className="w-7 h-7 animate-spin text-industrial-orange" />
-            <span>Reading Sample Record...</span>
+          <div className="py-20 flex flex-col items-center gap-2 text-sm text-slate-500">
+            <Loader2 className="w-6 h-6 animate-spin text-[#D75D36]" />
+            <span>Loading sample profile...</span>
           </div>
         ) : errorMessage || !sample ? (
-          <div className="p-6 bg-white dark:bg-[#1E293B] border border-rose-200 dark:border-rose-900 rounded-2xl text-center font-mono text-xs text-rose-600 dark:text-rose-400 shadow-xs">
+          <div className="p-6 bg-white border border-rose-200 rounded-xl text-sm text-rose-700">
             {errorMessage || 'Sample not found.'}
           </div>
         ) : (
           <div className="space-y-6">
-            {/* Top Overview Banner */}
-            <div className="bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-slate-800 rounded-2xl p-6 sm:p-8 flex flex-col md:flex-row md:items-center justify-between gap-6 shadow-xs dark:shadow-md transition-colors">
+            {/* Overview Header */}
+            <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-5 sm:p-6 flex flex-col md:flex-row md:items-center justify-between gap-5">
               <div>
-                <div className="flex flex-wrap items-center gap-3 mb-2">
-                  <h1 className="text-2xl sm:text-3xl font-heading font-black text-charcoal-900 dark:text-white tracking-tight">
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight font-mono">
                     {sample.sample_code}
                   </h1>
-                  {getStatusBadge(sample.status)}
+                  {sample.crc_code && (
+                    <span
+                      title="Ceramics Research Centre — Blind Laboratory Accession Number for unbiased testing"
+                      className="px-2.5 py-1 rounded bg-[#FFF4F0] border border-[#FBD8CC] text-[#B84522] font-mono text-xs font-semibold inline-flex items-center gap-1.5 cursor-help"
+                    >
+                      <span className="text-[10px] uppercase font-bold text-slate-500">Lab ID (CRC):</span>
+                      <span>{sample.crc_code}</span>
+                    </span>
+                  )}
+                  <span className="px-3 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-800 border border-slate-200">
+                    Status: {sample.status.replace(/_/g, ' ')}
+                  </span>
                 </div>
-                <p className="text-xs sm:text-sm font-sans text-slate-500 dark:text-slate-400">
-                  Refractory Lot: <strong className="text-charcoal-800 dark:text-white font-mono">{sample.lot_number}</strong> — {sample.material_name}
+                <p className="text-sm text-slate-600 mt-2 flex flex-wrap items-center gap-2">
+                  <span className="font-semibold text-slate-900" title="Refractory Quality Grade">
+                    {sample.material_name}
+                  </span>
+                  <span className="text-slate-300">•</span>
+                  <span>
+                    Batch (Lot): <strong className="text-slate-900 font-mono">{sample.lot_number}</strong>
+                  </span>
+                  <span className="text-slate-300">•</span>
+                  <span>
+                    Campaign: <span className="font-mono font-medium text-slate-800">{sample.project_code}</span>
+                  </span>
                 </p>
               </div>
 
-              <div className="flex flex-wrap items-center gap-3">
+              <div className="flex flex-wrap items-center gap-2.5">
+                <button
+                  onClick={openQrLabel}
+                  className="h-10 px-4 rounded-lg border border-slate-300 bg-white hover:border-[#D75D36] hover:text-[#D75D36] text-sm font-medium text-slate-700 inline-flex items-center gap-1.5 transition-colors"
+                >
+                  <QrCode className="w-4 h-4 text-[#D75D36]" />
+                  <span>QR Label</span>
+                </button>
+
+                <button
+                  onClick={() => setShowChecklistModal(true)}
+                  className="h-10 px-4 rounded-lg border border-slate-300 bg-white hover:border-[#D75D36] hover:text-[#D75D36] text-sm font-medium text-slate-700 inline-flex items-center gap-1.5 transition-colors"
+                >
+                  <ClipboardList className="w-4 h-4 text-[#D75D36]" />
+                  <span>Configure Tests</span>
+                </button>
+
                 {sample.status === 'REGISTERED' && (
                   <button
                     onClick={() => navigate(`/lims/receipt?sample=${sample.id}`)}
-                    className="px-4 py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-mono text-xs font-bold flex items-center gap-1.5 shadow-sm transition-all"
+                    className="h-10 px-4 rounded-lg bg-[#D75D36] hover:bg-[#BE4D29] text-white text-sm font-semibold inline-flex items-center gap-1.5 transition-colors shadow-sm"
                   >
                     <FileCheck2 className="w-4 h-4" />
-                    <span>Confirm Intake Receipt</span>
+                    <span>Confirm Receipt</span>
                   </button>
                 )}
 
                 {(sample.status === 'RECEIVED' || sample.status === 'PREPARATION') && (
                   <button
                     onClick={() => setIsPreparing(true)}
-                    className="px-4 py-2.5 rounded-xl bg-industrial-orange hover:bg-industrial-darkOrange text-white font-mono text-xs font-bold flex items-center gap-1.5 shadow-sm transition-all active:scale-[0.98]"
+                    className="h-10 px-4 rounded-lg bg-[#D75D36] hover:bg-[#BE4D29] text-white text-sm font-semibold inline-flex items-center gap-1.5 transition-colors shadow-sm"
                   >
                     <Scissors className="w-4 h-4" />
-                    <span>Cut Test Specimens</span>
+                    <span>Cut Specimens</span>
+                  </button>
+                )}
+
+                {sample.status === 'REPORT_ISSUED' && (
+                  <button
+                    onClick={() => setShowRetestModal(true)}
+                    className="h-10 px-4 rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-900 text-sm font-semibold inline-flex items-center gap-1.5 transition-colors"
+                  >
+                    <RefreshCw className="w-4 h-4" />
+                    <span>Create Retest</span>
                   </button>
                 )}
               </div>
             </div>
 
-            {/* Specimen Cutting Modal */}
-            {isPreparing && (
-              <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4">
-                <div className="bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full p-6 space-y-4 font-mono text-xs shadow-2xl animate-in fade-in">
-                  <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
-                    <h3 className="font-heading font-bold text-sm text-charcoal-900 dark:text-white flex items-center gap-2">
-                      <Scissors className="w-4 h-4 text-industrial-orange" />
-                      <span>Diamond Saw Specimen Preparation</span>
-                    </h3>
-                    <button
-                      onClick={() => setIsPreparing(false)}
-                      className="text-slate-400 hover:text-charcoal-900 dark:hover:text-white"
-                    >
-                      ✕
-                    </button>
-                  </div>
-
-                  <form onSubmit={handlePrepareSpecimens} className="space-y-4">
-                    <div>
-                      <label className="block text-slate-700 dark:text-slate-300 font-bold mb-1.5 uppercase">
-                        Specimen Count *
-                      </label>
-                      <input
-                        type="number"
-                        min="1"
-                        max="20"
-                        value={cuttingCount}
-                        onChange={(e) => setCuttingCount(parseInt(e.target.value) || 1)}
-                        className="w-full h-10 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 text-charcoal-900 dark:text-white font-medium focus:ring-2 focus:ring-orange-500/40 focus:border-industrial-orange"
-                      />
+            {/* Plain-English Refractory Laboratory Guide Banner */}
+            <div className="bg-gradient-to-r from-orange-50/70 via-slate-50 to-slate-50 border border-orange-200/80 rounded-xl p-4 sm:p-5 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+              <div className="flex items-start gap-3">
+                <div className="p-2 rounded-lg bg-[#FFF4F0] border border-[#FBD8CC] text-[#D75D36] shrink-0 mt-0.5">
+                  <BookOpen className="w-5 h-5" />
+                </div>
+                <div className="space-y-1">
+                  <h3 className="text-sm font-bold text-slate-900 flex items-center gap-2">
+                    <span>Understanding Laboratory Terms &amp; Codes</span>
+                    <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-orange-100 text-[#B84522] uppercase tracking-wide">
+                      Quick Guide
+                    </span>
+                  </h3>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-2 text-xs text-slate-600 mt-1">
+                    <div className="bg-white/80 p-2 rounded-lg border border-slate-200/70">
+                      <strong className="text-slate-900 font-semibold block">LCC (Low Cement Castable)</strong>
+                      <span className="text-[11px] text-slate-500">Refractory concrete with &le;7% cement engineered for 1600&deg;C furnaces.</span>
                     </div>
-
-                    <div>
-                      <label className="block text-slate-700 dark:text-slate-300 font-bold mb-1.5 uppercase">
-                        Target Cutting Geometry & Norm *
-                      </label>
-                      <select
-                        value={cuttingGeometry}
-                        onChange={(e) => setCuttingGeometry(e.target.value)}
-                        className="w-full h-10 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl px-3 text-charcoal-900 dark:text-white font-medium focus:ring-2 focus:ring-orange-500/40 focus:border-industrial-orange"
-                      >
-                        <option value="Cylinder 50mm dia x 50mm h (CCS / BD / AP)">Cylinder 50mm dia x 50mm h (CCS / BD / AP)</option>
-                        <option value="Cylinder 50mm dia x 50mm h with 12mm central bore (Creep / RUL)">Cylinder 50mm dia with 12mm central bore (Creep / RUL)</option>
-                        <option value="Prism 150 x 25 x 25 mm (Modulus of Rupture)">Prism 150 x 25 x 25 mm (Modulus of Rupture)</option>
-                        <option value="Cube 50 x 50 x 50 mm (Permanent Linear Change)">Cube 50 x 50 x 50 mm (Permanent Linear Change)</option>
-                        <option value="Pulverized 100µm Fused Bead (WD-XRF Assay)">Pulverized 100µm Fused Bead (WD-XRF Assay)</option>
-                      </select>
+                    <div className="bg-white/80 p-2 rounded-lg border border-slate-200/70">
+                      <strong className="text-slate-900 font-semibold block">CRC (Ceramics Research Centre)</strong>
+                      <span className="text-[11px] text-slate-500">Blind lab job number so technicians test samples without vendor bias.</span>
                     </div>
-
-                    <div className="pt-3 border-t border-slate-100 dark:border-slate-800 flex justify-end gap-2.5">
-                      <button
-                        type="button"
-                        onClick={() => setIsPreparing(false)}
-                        className="px-3.5 py-2 rounded-xl border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800"
-                      >
-                        Cancel
-                      </button>
-                      <button
-                        type="submit"
-                        disabled={isSubmittingCutting}
-                        className="px-4 py-2 rounded-xl bg-industrial-orange hover:bg-industrial-darkOrange text-white font-bold"
-                      >
-                        {isSubmittingCutting ? 'Logging Cutting...' : 'Generate Child Specimens'}
-                      </button>
+                    <div className="bg-white/80 p-2 rounded-lg border border-slate-200/70">
+                      <strong className="text-slate-900 font-semibold block">Lot (Production Batch)</strong>
+                      <span className="text-[11px] text-slate-500">A single manufacturing batch baked together in the supplier's kiln.</span>
                     </div>
-                  </form>
-                </div>
-              </div>
-            )}
-
-            {/* Two-Column Specification & Provenance Grid */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-6 font-mono text-xs">
-              <div className="bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-slate-800 rounded-2xl p-6 space-y-4 shadow-xs dark:shadow-md">
-                <div className="text-xs uppercase font-bold text-slate-400 border-b border-slate-100 dark:border-slate-800 pb-2 flex items-center justify-between">
-                  <span>Parent Lot Metadata</span>
-                  <Package className="w-4 h-4 text-industrial-orange" />
-                </div>
-                <div className="space-y-3 font-sans">
-                  <div className="flex justify-between py-1.5 border-b border-slate-50 dark:border-slate-800/60">
-                    <span className="text-slate-500 dark:text-slate-400">Campaign / Project:</span>
-                    <span className="font-semibold text-charcoal-900 dark:text-white font-mono">{sample.project_code || 'General Relining'}</span>
-                  </div>
-                  <div className="flex justify-between py-1.5 border-b border-slate-50 dark:border-slate-800/60">
-                    <span className="text-slate-500 dark:text-slate-400">Brick Quantity:</span>
-                    <span className="font-semibold text-charcoal-900 dark:text-white font-mono">{sample.quantity_bricks} standard shapes</span>
-                  </div>
-                  <div className="flex justify-between py-1.5 border-b border-slate-50 dark:border-slate-800/60">
-                    <span className="text-slate-500 dark:text-slate-400">Sampling Date:</span>
-                    <span className="font-semibold text-charcoal-900 dark:text-white font-mono">{sample.sampling_date}</span>
-                  </div>
-                  <div className="flex justify-between py-1.5">
-                    <span className="text-slate-500 dark:text-slate-400">Lead Inspector:</span>
-                    <span className="font-semibold text-charcoal-900 dark:text-white font-mono">{sample.sampled_by}</span>
-                  </div>
-                </div>
-              </div>
-
-              <div className="bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-slate-800 rounded-2xl p-6 space-y-4 shadow-xs dark:shadow-md">
-                <div className="text-xs uppercase font-bold text-slate-400 border-b border-slate-100 dark:border-slate-800 pb-2 flex items-center justify-between">
-                  <span>Quality & Chain of Custody</span>
-                  <Shield className="w-4 h-4 text-teal-600 dark:text-teal-400" />
-                </div>
-                <div className="space-y-3 font-sans">
-                  <div className="flex justify-between py-1.5 border-b border-slate-50 dark:border-slate-800/60">
-                    <span className="text-slate-500 dark:text-slate-400">Counter-Sample Reserve:</span>
-                    <span className="font-semibold text-charcoal-900 dark:text-white font-mono">{sample.is_counter_sample ? 'Yes (24-Month Retained)' : 'Standard Test Sample'}</span>
-                  </div>
-                  <div className="flex justify-between py-1.5 border-b border-slate-50 dark:border-slate-800/60">
-                    <span className="text-slate-500 dark:text-slate-400">Current Facility:</span>
-                    <span className="font-semibold text-charcoal-900 dark:text-white font-mono">{sample.facility_name || 'IJmuiden Centre'}</span>
-                  </div>
-                  <div className="flex justify-between py-1.5">
-                    <span className="text-slate-500 dark:text-slate-400">Sampling Protocol:</span>
-                    <span className="font-semibold text-charcoal-900 dark:text-white font-mono">ISO 5022 / Procedure R-01</span>
+                    <div className="bg-white/80 p-2 rounded-lg border border-slate-200/70">
+                      <strong className="text-slate-900 font-semibold block">Sample Code</strong>
+                      <span className="text-[11px] text-slate-500">The physical delivery barcode stamped on the pallet crate.</span>
+                    </div>
                   </div>
                 </div>
               </div>
             </div>
 
-            {/* Child Specimens Genealogy Table */}
-            <div className="bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden shadow-xs dark:shadow-md transition-colors">
-              <div className="p-5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
-                <div>
-                  <h3 className="font-heading font-black text-sm text-charcoal-900 dark:text-white tracking-tight flex items-center gap-2">
-                    <Layers className="w-4 h-4 text-industrial-orange" />
-                    <span>Prepared Child Specimens ({sample.specimens ? sample.specimens.length : 0})</span>
-                  </h3>
-                  <p className="text-slate-500 dark:text-slate-400 font-mono text-[11px] mt-0.5">
-                    Genealogy tracking diamond cutting, dimensions, and allocated test runs.
-                  </p>
+            {/* Two-Column Testing Requirements (Left) & Provenance Details (Right) */}
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+              {/* Left Column: Testing Requirements Checklist */}
+              <div className="lg:col-span-7 bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-3 text-sm">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <h2 className="text-lg font-bold text-slate-900 tracking-tight">Testing Requirements Checklist</h2>
+                    <p className="text-xs text-slate-500 mt-0.5">Accredited tests assigned per Procedure R-01</p>
+                  </div>
+                  <button
+                    onClick={() => setShowChecklistModal(true)}
+                    className="text-xs font-semibold text-[#D75D36] hover:text-[#BE4D29] px-2.5 py-1.5 rounded-lg border border-[#FBD8CC] bg-[#FFF4F0] hover:bg-[#FFEAE2] transition-colors"
+                  >
+                    Edit Checklist
+                  </button>
                 </div>
+                <div className="accent-rule" />
+                {sample.test_checklist?.tests_selected?.length ? (
+                  <div className="space-y-3">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {sample.test_checklist.tests_selected.map((code: string) => {
+                        const info = TEST_CATALOGUE[code];
+                        return (
+                          <div
+                            key={code}
+                            className="p-2.5 rounded-lg border border-slate-200 bg-slate-50/70 hover:bg-slate-50 transition-colors flex flex-col justify-between"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-semibold text-xs text-slate-900">
+                                {info?.name || code}
+                              </span>
+                              <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-[#FFF4F0] text-[#B84522] border border-[#FBD8CC] shrink-0">
+                                {code}
+                              </span>
+                            </div>
+                            <p className="text-[11px] text-slate-500 mt-1 leading-snug">
+                              {info?.meaning || 'Accredited refractory standard testing method'}
+                            </p>
+                            <div className="flex items-center gap-2 mt-2 pt-1 border-t border-slate-200/60 text-[10px] text-slate-400">
+                              <span className="font-mono font-medium text-slate-600">{info?.standard || 'ISO Standards'}</span>
+                              <span>•</span>
+                              <span>Unit: {info?.unit || '—'}</span>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                    {sample.test_checklist.plc_temp_c && (
+                      <div className="p-2.5 rounded-lg bg-orange-50/60 border border-orange-200 text-xs text-slate-700 flex items-center justify-between">
+                        <span>
+                          <strong>Permanent Linear Change (PLC) Heating:</strong> Baked at{' '}
+                          <strong className="text-slate-900">{sample.test_checklist.plc_temp_c}&deg;C</strong> for{' '}
+                          <strong className="text-slate-900">{sample.test_checklist.plc_soaking_hours} hrs</strong>
+                        </span>
+                        <span className="text-[11px] font-mono text-[#B84522] font-semibold">ISO 2478</span>
+                      </div>
+                    )}
+                    <p className="text-xs text-slate-500">
+                      Standard Governance: {sample.test_checklist.testing_standards_followed}
+                    </p>
+                  </div>
+                ) : (
+                  <div className="py-6 text-center space-y-2">
+                    <p className="text-sm text-slate-500">
+                      No tests selected on the testing requirements checklist yet.
+                    </p>
+                    <button
+                      onClick={() => setShowChecklistModal(true)}
+                      className="px-3 py-1.5 rounded-lg bg-[#D75D36] text-white text-xs font-semibold hover:bg-[#BE4D29] transition-colors"
+                    >
+                      Configure Required Tests
+                    </button>
+                  </div>
+                )}
+              </div>
+
+              {/* Right Column: Sample & Lot Details */}
+              <div className="lg:col-span-5 bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-3 text-sm">
+                <h2 className="text-lg font-bold text-slate-900 tracking-tight">Sample &amp; Lot Details</h2>
+                <div className="accent-rule" />
+                <div className="flex justify-between gap-4 py-2 border-b border-slate-100">
+                  <span className="text-slate-500">Vendor / Manufacturer</span>
+                  <span className="font-semibold text-slate-900 text-right">{sample.vendor_name || '—'}</span>
+                </div>
+                <div className="flex justify-between gap-4 py-2 border-b border-slate-100">
+                  <span className="text-slate-500">Receiving Facility</span>
+                  <span className="font-semibold text-slate-900 text-right">{sample.facility_name}</span>
+                </div>
+                <div className="flex justify-between gap-4 py-2 border-b border-slate-100">
+                  <span className="text-slate-500">Quantity / Category</span>
+                  <span className="font-semibold text-slate-900 text-right">
+                    {sample.quantity_bricks} units ({sample.sample_category})
+                  </span>
+                </div>
+                <div className="flex justify-between gap-4 py-2 border-b border-slate-100">
+                  <span className="text-slate-500">Sampling Date &amp; Inspector</span>
+                  <span className="font-semibold text-slate-900 text-right">
+                    {sample.sampling_date} • {sample.sampled_by}
+                  </span>
+                </div>
+                <div className="flex justify-between gap-4 py-2">
+                  <div>
+                    <span className="text-slate-500 block">QR Barcode Scan Token</span>
+                    <span className="text-[11px] text-slate-400">Scan to open this file on mobile or bench</span>
+                  </div>
+                  <span className="font-mono text-xs text-[#B84522] font-semibold break-all text-right self-center">
+                    {sample.qr_code_token}
+                  </span>
+                </div>
+              </div>
+            </div>
+
+            {/* Child Specimens Table */}
+            <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-4">
+              <div>
+                <h2 className="text-lg font-bold text-slate-900 tracking-tight">
+                  Prepared Child Specimens ({sample.specimens ? sample.specimens.length : 0})
+                </h2>
+                <div className="accent-rule mt-2" />
               </div>
 
               {!sample.specimens || sample.specimens.length === 0 ? (
-                <div className="py-16 text-center text-slate-400 font-mono text-xs">
-                  <Scissors className="w-8 h-8 text-slate-300 dark:text-slate-600 mx-auto mb-2" />
-                  <p className="font-semibold text-charcoal-700 dark:text-charcoal-300">No specimens cut from parent brick yet.</p>
-                  <p className="text-slate-400 text-[11px] mt-0.5">Confirm intake receipt first, then run diamond saw cutting.</p>
-                </div>
+                <p className="text-sm text-slate-500 py-6 text-center">
+                  No specimens cut yet. Confirm intake receipt, then click <strong>Cut Specimens</strong>.
+                </p>
               ) : (
-                <div className="overflow-x-auto">
-                  <table className="w-full text-left font-mono text-xs border-collapse">
+                <div className="overflow-x-auto -mx-6 px-6 sm:mx-0 sm:px-0">
+                  <table className="w-full text-left border-collapse text-sm min-w-[540px]">
                     <thead>
-                      <tr className="bg-slate-50 dark:bg-slate-900/80 border-b border-slate-200 dark:border-slate-800 text-[11px] text-slate-500 dark:text-slate-400 uppercase tracking-wider font-bold">
-                        <th className="py-3 px-5">Specimen Code</th>
-                        <th className="py-3 px-5">Geometry</th>
-                        <th className="py-3 px-5">Prepared Date</th>
-                        <th className="py-3 px-5">Test Eligible</th>
-                        <th className="py-3 px-5 text-right">Status</th>
+                      <tr className="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                        <th className="py-3 px-4">Specimen Code</th>
+                        <th className="py-3 px-4">Geometry</th>
+                        <th className="py-3 px-4">Dimensions (mm)</th>
+                        <th className="py-3 px-4 text-right">Status</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800/70">
-                      {sample.specimens.map((spec: any, idx: number) => (
-                        <tr key={spec.id} className={idx % 2 === 0 ? 'bg-white dark:bg-[#1E293B]' : 'bg-slate-50/50 dark:bg-slate-900/30'}>
-                          <td className="py-3.5 px-5 font-bold text-charcoal-900 dark:text-white">
-                            {spec.specimen_code}
+                    <tbody className="divide-y divide-slate-100">
+                      {sample.specimens.slice((specimenPage - 1) * 10, specimenPage * 10).map((spec: any) => (
+                        <tr key={spec.id} className="hover:bg-slate-50">
+                          <td className="py-3.5 px-4 font-mono font-semibold text-[#B84522]">{spec.specimen_code}</td>
+                          <td className="py-3.5 px-4 text-slate-900">{spec.geometry}</td>
+                          <td className="py-3.5 px-4 font-mono text-xs text-slate-500">
+                            {spec.length_mm ? `${spec.length_mm} × ${spec.width_mm} × ${spec.height_mm}` : '—'}
                           </td>
-                          <td className="py-3.5 px-5 text-slate-700 dark:text-slate-300">
-                            {spec.geometry}
-                          </td>
-                          <td className="py-3.5 px-5 text-slate-500 dark:text-slate-400">
-                            {spec.prepared_at ? spec.prepared_at.split('T')[0] : 'Today'}
-                          </td>
-                          <td className="py-3.5 px-5 text-slate-700 dark:text-slate-300">
-                            CCS / BD / AP / Porosimetry
-                          </td>
-                          <td className="py-3.5 px-5 text-right">
-                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-500/20 dark:text-emerald-300 dark:border-emerald-500/30">
-                              Ready for Test
+                          <td className="py-3.5 px-4 text-right">
+                            <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
+                              {spec.status}
                             </span>
                           </td>
                         </tr>
                       ))}
                     </tbody>
                   </table>
+                  <TablePagination
+                    currentPage={specimenPage}
+                    totalItems={sample.specimens.length}
+                    pageSize={10}
+                    onPageChange={setSpecimenPage}
+                  />
                 </div>
               )}
+            </div>
+          </div>
+        )}
+
+        {/* QR Label Modal */}
+        {showQrModal && qrData && (
+          <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+            <div className="bg-white rounded-2xl border border-slate-200 max-w-md w-full p-6 space-y-4 shadow-2xl text-center">
+              <div>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-[#D75D36] block">
+                  ISO/IEC 17025 Accredited Sample Label
+                </span>
+                <h3 className="text-xl font-bold text-slate-900 tracking-tight mt-0.5">Sample QR Tracking Label</h3>
+                <p className="text-xs text-slate-500 mt-1">
+                  Adhesive thermal barcode label for physical pallet crate and specimen trays.
+                </p>
+              </div>
+
+              <div className="bg-white border-2 border-slate-200 rounded-2xl p-4 inline-block shadow-sm">
+                <img
+                  src={`data:image/png;base64,${qrData.qr_png_base64}`}
+                  alt="Sample QR Code"
+                  className="w-48 h-48 mx-auto"
+                />
+              </div>
+
+              <div className="text-xs space-y-2 bg-slate-50/90 p-4 rounded-xl border border-slate-200 text-left">
+                <div className="flex justify-between items-center py-0.5 border-b border-slate-200/60">
+                  <span className="text-slate-500 font-medium">Pallet Delivery Code:</span>
+                  <span className="font-mono font-bold text-[#B84522] text-sm">{qrData.sample_code}</span>
+                </div>
+                {qrData.crc_code && (
+                  <div className="flex justify-between items-center py-0.5 border-b border-slate-200/60">
+                    <div>
+                      <span className="text-slate-500 font-medium block">Blind Lab ID (CRC):</span>
+                      <span className="text-[10px] text-slate-400">Ceramics Research Centre ledger</span>
+                    </div>
+                    <span className="font-mono font-bold text-slate-800 text-sm">{qrData.crc_code}</span>
+                  </div>
+                )}
+                <div className="flex justify-between items-center py-0.5 border-b border-slate-200/60">
+                  <div>
+                    <span className="text-slate-500 font-medium block">Material Grade:</span>
+                    <span className="text-[10px] text-slate-400">Refractory specification</span>
+                  </div>
+                  <span className="font-semibold text-slate-900 text-right">{qrData.material_name}</span>
+                </div>
+                <div className="flex justify-between items-center py-0.5 border-b border-slate-200/60">
+                  <div>
+                    <span className="text-slate-500 font-medium block">Production Batch (Lot):</span>
+                    <span className="text-[10px] text-slate-400">Factory kiln firing run</span>
+                  </div>
+                  <span className="font-mono text-slate-800 font-medium">{qrData.lot_number}</span>
+                </div>
+                <div className="flex justify-between items-center py-0.5">
+                  <span className="text-slate-500 font-medium">Scan Token:</span>
+                  <span className="font-mono text-[11px] text-[#B84522]">{qrData.qr_code_token}</span>
+                </div>
+              </div>
+
+              <div className="p-3 rounded-lg bg-orange-50/60 border border-orange-200 text-left text-[11px] text-slate-600 flex items-start gap-2">
+                <Info className="w-4 h-4 text-[#D75D36] shrink-0 mt-0.5" />
+                <span>
+                  <strong>Scanning this QR code:</strong> Any smartphone camera or shop-floor scanner will read this code and instantly open this exact sample record on the lab tablet or workstation without manual typing.
+                </span>
+              </div>
+
+              <div className="flex justify-center gap-3 pt-2">
+                <button
+                  onClick={() => window.print()}
+                  className="px-5 py-2.5 rounded-xl bg-[#D75D36] hover:bg-[#BE4D29] text-white text-sm font-semibold inline-flex items-center gap-2 shadow-sm transition-colors"
+                >
+                  <Printer className="w-4 h-4" />
+                  Print Label
+                </button>
+                <button
+                  onClick={() => setShowQrModal(false)}
+                  className="px-5 py-2.5 rounded-xl border border-slate-300 text-sm font-medium text-slate-700 hover:bg-slate-50 transition-colors"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* R-01 Digital 13-Test Checklist Modal */}
+        {showChecklistModal && (
+          <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+            <div className="bg-white rounded-2xl border border-slate-200 max-w-2xl w-full p-6 space-y-5 shadow-2xl max-h-[90vh] overflow-y-auto">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-[#D75D36] block">
+                    Digital Procedure R-01 Matrix
+                  </span>
+                  <h3 className="text-xl font-bold text-slate-900 tracking-tight mt-0.5">
+                    Configure Required Laboratory Tests
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-1">
+                    Pick a standard material test preset or click Customize Tests to adjust manually.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setIsCustomizingTests((prev) => !prev)}
+                  className={`text-[11px] font-bold px-3 py-1.5 rounded-lg border transition-colors shrink-0 cursor-pointer ${
+                    isCustomizingTests
+                      ? 'bg-[#D75D36] text-white border-[#D75D36]'
+                      : 'bg-white text-slate-700 border-slate-300 hover:bg-slate-50'
+                  }`}
+                >
+                  {isCustomizingTests ? 'Hide Custom List' : 'Customize Tests'}
+                </button>
+              </div>
+
+              {/* Standard Test Preset Dropdown */}
+              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
+                <div className="flex items-center justify-between gap-2">
+                  <label className="text-xs font-bold text-slate-800">
+                    Standard Test Preset (Auto-Select by Material / Brick Type)
+                  </label>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedTests(R01_TESTS);
+                        setIsCustomizingTests(true);
+                      }}
+                      className="text-[11px] font-semibold text-slate-600 hover:text-[#D75D36] cursor-pointer"
+                    >
+                      Select All
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSelectedTests([]);
+                        setIsCustomizingTests(true);
+                      }}
+                      className="text-[11px] font-semibold text-slate-500 hover:text-slate-700 cursor-pointer"
+                    >
+                      Clear
+                    </button>
+                  </div>
+                </div>
+                <select
+                  value={selectedPresetKey}
+                  onChange={(e) => {
+                    const preset = TEST_PRESETS.find((p) => p.key === e.target.value);
+                    setSelectedPresetKey(e.target.value);
+                    if (preset) {
+                      setSelectedTests(preset.tests);
+                      setPlcTemp(preset.plcTemp);
+                      setPlcHours(preset.plcHours);
+                    }
+                  }}
+                  className="w-full h-10 px-3 rounded-lg bg-white border border-slate-300 text-xs sm:text-sm font-medium text-slate-900 focus:outline-none focus:border-[#D75D36] cursor-pointer"
+                >
+                  {TEST_PRESETS.map((p) => (
+                    <option key={p.key} value={p.key}>
+                      {p.label}
+                    </option>
+                  ))}
+                </select>
+                <p className="text-[11px] text-slate-500">
+                  {TEST_PRESETS.find((p) => p.key === selectedPresetKey)?.description}
+                </p>
+                <div className="flex flex-wrap gap-1.5 pt-1">
+                  {selectedTests.map((code) => (
+                    <span
+                      key={code}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-white border border-orange-200 text-[11px] font-semibold text-[#B84522]"
+                    >
+                      {TEST_CATALOGUE[code]?.name || code}
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              <form onSubmit={handleSaveChecklist} className="space-y-4">
+                {isCustomizingTests && (
+                <div className="space-y-2 max-h-[40vh] overflow-y-auto pr-1">
+                  {R01_TESTS.map((code) => {
+                    const info = TEST_CATALOGUE[code];
+                    const isChecked = selectedTests.includes(code);
+                    return (
+                      <label
+                        key={code}
+                        className={`flex items-start gap-3 p-3 rounded-xl border text-xs cursor-pointer transition-all ${
+                          isChecked
+                            ? 'bg-[#FFF8F5] border-[#D75D36] shadow-xs'
+                            : 'bg-white border-slate-200 hover:bg-slate-50 text-slate-600'
+                        }`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={isChecked}
+                          onChange={() => toggleTest(code)}
+                          className="w-4 h-4 accent-[#D75D36] mt-0.5 shrink-0 cursor-pointer"
+                        />
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="font-bold text-slate-900 text-xs">
+                              {info?.name || code}
+                            </span>
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <span className="font-mono text-[10px] font-bold px-1.5 py-0.5 rounded bg-slate-100 text-slate-700 border border-slate-200">
+                                {code}
+                              </span>
+                              <span className="text-[10px] font-mono font-medium px-2 py-0.5 rounded bg-orange-100/70 text-[#B84522] border border-orange-200">
+                                {info?.standard || 'ISO Standards'}
+                              </span>
+                            </div>
+                          </div>
+                          <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">
+                            {info?.meaning}
+                          </p>
+                          <div className="flex items-center gap-2 mt-1.5 text-[10px] text-slate-400">
+                            <span className="font-medium text-slate-600">Discipline: {info?.discipline}</span>
+                            <span>•</span>
+                            <span>Report Unit: {info?.unit}</span>
+                          </div>
+                        </div>
+                      </label>
+                    );
+                  })}
+                </div>
+                )}
+
+                {selectedTests.includes('PLC') && (
+                  <div className="p-3.5 rounded-xl bg-orange-50/70 border border-orange-200 space-y-2">
+                    <span className="text-xs font-bold text-orange-950 uppercase tracking-wide block">
+                      Permanent Linear Change (PLC) Heating Schedule (ISO 2478)
+                    </span>
+                    <p className="text-[11px] text-orange-800">
+                      Specify the target furnace firing temperature and dwell time to test high-heat shrinkage/expansion:
+                    </p>
+                    <div className="grid grid-cols-2 gap-3 pt-1">
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                          Furnace Firing Temp (&deg;C) *
+                        </label>
+                        <input
+                          type="number"
+                          value={plcTemp}
+                          onChange={(e) => setPlcTemp(e.target.value)}
+                          placeholder="e.g. 1500"
+                          className="w-full h-9 px-3 rounded-lg border border-slate-300 text-xs font-mono focus:outline-none focus:border-[#D75D36]"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-[11px] font-semibold text-slate-700 mb-1">
+                          Soaking Duration (Hours) *
+                        </label>
+                        <input
+                          type="text"
+                          value={plcHours}
+                          onChange={(e) => setPlcHours(e.target.value)}
+                          placeholder="e.g. 5.0"
+                          className="w-full h-9 px-3 rounded-lg border border-slate-300 text-xs font-mono focus:outline-none focus:border-[#D75D36]"
+                        />
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                <div className="flex justify-end gap-2.5 pt-3 border-t border-slate-200">
+                  <button
+                    type="button"
+                    onClick={() => setShowChecklistModal(false)}
+                    className="px-4 py-2 rounded-xl border border-slate-300 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={checklistSaving}
+                    className="px-6 py-2 rounded-xl bg-[#D75D36] hover:bg-[#BE4D29] text-white text-xs font-bold shadow-sm transition-colors"
+                  >
+                    {checklistSaving ? 'Saving Checklist...' : `Save Checklist (${selectedTests.length} Tests Selected)`}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
+
+        {/* Specimen Cutting Modal */}
+        {isPreparing && (
+          <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+            <div className="bg-white rounded-2xl border border-slate-200 max-w-md w-full p-6 space-y-4 shadow-2xl">
+              <div>
+                <span className="text-[10px] font-bold uppercase tracking-wider text-[#D75D36] block">
+                  Danieli Corus Procedure R-01
+                </span>
+                <h3 className="text-xl font-bold text-slate-900 tracking-tight mt-0.5">Prepare Test Specimens</h3>
+                <p className="text-xs text-slate-500 mt-1">
+                  Cut and prepare test specimens from parent lot for accredited physical and thermal testing.
+                </p>
+              </div>
+
+              <form onSubmit={handlePrepareSpecimens} className="space-y-4">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Number of Test Specimens *
+                  </label>
+                  <input
+                    type="number"
+                    min={1}
+                    max={20}
+                    value={cuttingCount}
+                    onChange={(e) => setCuttingCount(parseInt(e.target.value) || 1)}
+                    className="w-full h-10 px-3 rounded-lg border border-slate-300 text-sm font-mono focus:outline-none focus:border-[#D75D36]"
+                  />
+                  <p className="text-[10px] text-slate-500 mt-0.5">
+                    Typically 2–3 specimens per lot (e.g. Lot 10 kka/01, kka/02 per DC Report P004934).
+                  </p>
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">
+                    Specimen Specification *
+                  </label>
+                  <select
+                    value={cuttingGeometry}
+                    onChange={(e) => setCuttingGeometry(e.target.value)}
+                    className="w-full h-10 px-3 rounded-lg border border-slate-300 text-xs focus:outline-none focus:border-[#D75D36] cursor-pointer"
+                  >
+                    <option value="Standard Refractory Specimen (Procedure R-01 — BD, AP, CCS, PLC)">
+                      Standard Refractory Specimen (Procedure R-01 &mdash; BD, AP, CCS, PLC)
+                    </option>
+                    <option value="Flexural Bending Bar (ISO 5014 — MOR)">
+                      Flexural Bending Bar (ISO 5014 &mdash; MOR 3-Point Bending)
+                    </option>
+                    <option value="Bored Cylinder Specimen (ISO 3187 / ISO 1893 — Creep & RUL)">
+                      Bored Cylinder Specimen (ISO 3187 / ISO 1893 &mdash; Creep &amp; RUL)
+                    </option>
+                    <option value="Pulverized Fused Bead (ISO 12677 — XRF Chemical Assay)">
+                      Pulverized Fused Bead (ISO 12677 &mdash; XRF Chemical Assay)
+                    </option>
+                  </select>
+                </div>
+                <div className="flex justify-end gap-2.5 pt-2 border-t border-slate-100">
+                  <button
+                    type="button"
+                    onClick={() => setIsPreparing(false)}
+                    className="px-4 py-2 rounded-xl border border-slate-300 text-xs font-medium text-slate-700 hover:bg-slate-50 transition-colors"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={isSubmittingCutting}
+                    className="px-5 py-2 rounded-xl bg-[#D75D36] hover:bg-[#BE4D29] text-white text-xs font-bold shadow-sm transition-colors"
+                  >
+                    {isSubmittingCutting ? 'Cutting...' : 'Generate Child Specimens'}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
+
+        {/* Linked Retest Modal */}
+        {showRetestModal && (
+          <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+            <div className="bg-white rounded-xl border border-slate-200 max-w-md w-full p-6 space-y-4 shadow-xl">
+              <h3 className="text-lg font-bold text-slate-900 tracking-tight">Initiate Linked Retest</h3>
+              <p className="text-sm text-slate-600">
+                Creates a linked retest sample (e.g. <span className="font-mono text-slate-900">{sample.crc_code || sample.sample_code}-RT1</span>) while preserving the original report permanently.
+              </p>
+              <form onSubmit={handleSpawnRetest} className="space-y-4">
+                <textarea
+                  rows={3}
+                  required
+                  minLength={5}
+                  value={retestReason}
+                  onChange={(e) => setRetestReason(e.target.value)}
+                  placeholder="Enter technical reason for retest..."
+                  className="w-full p-3 rounded-lg border border-slate-300 text-sm focus:outline-none focus:border-[#D75D36]"
+                />
+                <div className="flex justify-end gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setShowRetestModal(false)}
+                    className="px-4 py-2 rounded-lg border border-slate-300 text-sm font-medium text-slate-700 hover:bg-slate-50"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={retestSaving}
+                    className="px-5 py-2 rounded-lg bg-[#D75D36] hover:bg-[#BE4D29] text-white text-sm font-semibold"
+                  >
+                    {retestSaving ? 'Creating...' : 'Create Retest Record'}
+                  </button>
+                </div>
+              </form>
             </div>
           </div>
         )}

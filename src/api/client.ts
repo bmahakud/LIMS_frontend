@@ -92,6 +92,7 @@ export interface CreateUserInput {
 }
 
 export interface UpdateUserInput {
+  email?: string;
   first_name?: string;
   last_name?: string;
   job_title?: string;
@@ -236,12 +237,22 @@ export const apiClient = {
     }
 
     if (!response.ok) {
-      const errorMsg =
-        responseData && typeof responseData === 'object' && responseData.detail
-          ? responseData.detail
-          : typeof responseData === 'string' && responseData.length < 200
-          ? responseData
-          : `Request failed with status ${response.status}`;
+      let errorMsg: string;
+      if (responseData && typeof responseData === 'object') {
+        if (responseData.detail) {
+          errorMsg = responseData.detail;
+        } else {
+          const parts = Object.entries(responseData).map(([key, val]) => {
+            const valStr = Array.isArray(val) ? val.join(' ') : String(val);
+            return `${key}: ${valStr}`;
+          });
+          errorMsg = parts.join(' | ') || `Request failed with status ${response.status}`;
+        }
+      } else if (typeof responseData === 'string' && responseData.length < 200) {
+        errorMsg = responseData;
+      } else {
+        errorMsg = `Request failed with status ${response.status}`;
+      }
       throw new ApiError(response.status, errorMsg, responseData);
     }
 

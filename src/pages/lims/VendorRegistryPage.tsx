@@ -1,12 +1,45 @@
 import React, { useState, useEffect } from 'react';
-import { Building2, Search, Loader2, ShieldCheck, ExternalLink, MapPin } from 'lucide-react';
-import { apiClient } from '../../api/client';
+import { Link } from 'react-router-dom';
+import {
+  Building2,
+  Search,
+  Loader2,
+  ShieldCheck,
+  Plus,
+  CheckCircle2,
+  Clock,
+  MapPin,
+  X,
+  FileCheck2,
+  Phone,
+  Mail,
+  User,
+  AlertTriangle,
+  XCircle,
+} from 'lucide-react';
+import { apiClient, ApiError } from '../../api/client';
 import { LIMSLayout } from './LIMSLayout';
+import { TablePagination } from '../../components/common/TablePagination';
 
 export const VendorRegistryPage: React.FC = () => {
   const [vendors, setVendors] = useState<any[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [search, setSearch] = useState('');
+  const [currentPage, setCurrentPage] = useState(1);
+  const [activeTab, setActiveTab] = useState<'APPROVED' | 'PENDING'>('APPROVED');
+  const PAGE_SIZE = 10;
+
+  // Registration modal state
+  const [showRegisterModal, setShowRegisterModal] = useState(false);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
+
+  const [newVendor, setNewVendor] = useState({
+    organization_name: '',
+    organization_country: 'IN',
+    vendor_code: '',
+    iso_certified: false,
+  });
 
   useEffect(() => {
     fetchVendors();
@@ -24,27 +57,154 @@ export const VendorRegistryPage: React.FC = () => {
     }
   };
 
-  const filtered = vendors.filter(
+  const handleOpenRegister = () => {
+    const randomCode = `VEND-${Math.floor(100 + Math.random() * 900)}`;
+    setNewVendor({
+      organization_name: '',
+      organization_country: 'IN',
+      vendor_code: randomCode,
+      iso_certified: false,
+    });
+    setShowRegisterModal(true);
+  };
+
+  const handleCreateVendor = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setIsSubmitting(true);
+    try {
+      await apiClient.request('/api/v1/projects/vendors/', {
+        method: 'POST',
+        body: JSON.stringify({
+          organization_name: newVendor.organization_name.trim(),
+          organization_country: newVendor.organization_country,
+          vendor_code: newVendor.vendor_code.trim().toUpperCase(),
+          iso_certified: newVendor.iso_certified,
+        }),
+      });
+      setShowRegisterModal(false);
+      await fetchVendors();
+    } catch (err: any) {
+      alert(err instanceof ApiError ? err.message : 'Failed to register vendor.');
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
+
+  const handleApproveVendor = async (vendorId: string) => {
+    setActionLoadingId(vendorId);
+    try {
+      await apiClient.request(`/api/v1/projects/vendors/${vendorId}/approve/`, {
+        method: 'POST',
+      });
+      await fetchVendors();
+    } catch (err: any) {
+      alert(err instanceof ApiError ? err.message : 'Failed to approve vendor.');
+    } finally {
+      setActionLoadingId(null);
+    }
+  };
+
+  const handleRejectVendor = async (vendorId: string) => {
+    setActionLoadingId(vendorId);
+    try {
+      await apiClient.request(`/api/v1/projects/vendors/${vendorId}/reject/`, {
+        method: 'POST',
+      });
+      await fetchVendors();
+    } catch (err: any) {
+      alert(err instanceof ApiError ? err.message : 'Failed to reject vendor.');
+    } finally {
+      setActionLoadingId(null);
+    }
+  };
+
+  const pendingList = vendors.filter((v) => v.status === 'PENDING_APPROVAL');
+  const approvedList = vendors.filter((v) => v.status !== 'PENDING_APPROVAL');
+
+  const currentTabList = activeTab === 'APPROVED' ? approvedList : pendingList;
+
+  const filtered = currentTabList.filter(
     (v) =>
-      v.name.toLowerCase().includes(search.toLowerCase()) ||
-      v.vendor_code.toLowerCase().includes(search.toLowerCase())
+      v.name?.toLowerCase().includes(search.toLowerCase()) ||
+      v.vendor_code?.toLowerCase().includes(search.toLowerCase()) ||
+      v.contact_person?.toLowerCase().includes(search.toLowerCase())
   );
 
   return (
     <LIMSLayout>
-      <div className="space-y-6 max-w-6xl mx-auto font-mono text-xs">
+      <div className="space-y-6 max-w-6xl mx-auto font-sans">
         {/* Header */}
-        <div className="bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-slate-800 rounded-2xl p-6 sm:p-7 shadow-xs dark:shadow-md transition-colors">
-          <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-teal-50 dark:bg-teal-500/15 border border-teal-200 dark:border-teal-500/30 text-teal-800 dark:text-teal-300 text-[11px] font-semibold tracking-wider uppercase mb-2">
-            <Building2 className="w-3.5 h-3.5" />
-            <span>Approved Manufacturer Register</span>
+        <div className="bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-slate-800 rounded-2xl p-6 sm:p-7 shadow-xs dark:shadow-md transition-colors flex flex-col md:flex-row md:items-center md:justify-between gap-4">
+          <div>
+            <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-teal-50 dark:bg-teal-500/15 border border-teal-200 dark:border-teal-500/30 text-teal-800 dark:text-teal-300 text-[11px] font-semibold tracking-wider uppercase mb-2">
+              <Building2 className="w-3.5 h-3.5" />
+              <span>Approved Manufacturer Register</span>
+            </div>
+            <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-slate-900 dark:text-white">
+              Vendor &amp; Manufacturer Registry
+            </h1>
+            <p className="text-xs sm:text-sm font-sans text-slate-500 dark:text-slate-400 mt-1 max-w-2xl leading-relaxed">
+              Register refractory brickworks, audit ISO certifications, approve supplier self-registrations, and govern procurement.
+            </p>
           </div>
-          <h1 className="text-2xl sm:text-3xl font-heading font-black tracking-tight text-charcoal-900 dark:text-white">
-            Vendor & Manufacturer Registry
-          </h1>
-          <p className="text-xs sm:text-sm font-sans text-slate-500 dark:text-slate-400 mt-1 max-w-2xl leading-relaxed">
-            Certified refractory brickworks and suppliers approved under Danieli Corus Procedure R-01 §1.
-          </p>
+
+          <div className="flex items-center gap-2.5 flex-shrink-0">
+            <button
+              onClick={handleOpenRegister}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-[#D75D36] hover:bg-[#BE4D29] text-white text-xs font-bold shadow-sm transition-colors"
+            >
+              <Plus className="w-4 h-4" />
+              <span>Add Vendor Manually</span>
+            </button>
+          </div>
+        </div>
+
+        {/* Tab Selector: Approved vs Pending Supplier Applications */}
+        <div className="flex items-center gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab('APPROVED');
+              setCurrentPage(1);
+            }}
+            className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition-colors ${
+              activeTab === 'APPROVED'
+                ? 'bg-[#111827] text-white shadow-xs'
+                : 'bg-white dark:bg-[#1E293B] text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700'
+            }`}
+          >
+            <ShieldCheck className="w-4 h-4 text-emerald-500" />
+            <span>Approved Suppliers ({approvedList.length})</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setActiveTab('PENDING');
+              setCurrentPage(1);
+            }}
+            className={`px-4 py-2 rounded-xl text-xs font-bold flex items-center gap-2 transition-colors ${
+              activeTab === 'PENDING'
+                ? 'bg-[#D75D36] text-white shadow-sm'
+                : 'bg-white dark:bg-[#1E293B] text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 border border-slate-200 dark:border-slate-700'
+            }`}
+          >
+            <Clock className="w-4 h-4 text-amber-500" />
+            <span>Pending Self-Registrations</span>
+            {pendingList.length > 0 && (
+              <span className="px-1.5 py-0.2 rounded-full bg-amber-200 text-amber-900 text-[10px] font-black">
+                {pendingList.length}
+              </span>
+            )}
+          </button>
+        </div>
+
+        {/* Process Flow Hint Banner */}
+        <div className="bg-amber-50/70 dark:bg-amber-950/20 border border-amber-200/80 dark:border-amber-800/40 rounded-xl p-4 flex items-start gap-3">
+          <FileCheck2 className="w-5 h-5 text-amber-600 dark:text-amber-400 flex-shrink-0 mt-0.5" />
+          <div className="text-xs text-amber-800 dark:text-amber-300 leading-relaxed">
+            <strong>Danieli Corus Quality Governance:</strong> Vendors must be approved and ISO verified before any of their manufactured bricks or castables can be received at the dock or tested in the laboratory. Approving a vendor automatically unlocks their self-service lot dispatch portal.
+          </div>
         </div>
 
         {/* Search Bar */}
@@ -53,8 +213,11 @@ export const VendorRegistryPage: React.FC = () => {
           <input
             type="text"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search vendor by name or code..."
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setCurrentPage(1);
+            }}
+            placeholder="Search vendor by name, code, or contact..."
             className="w-full h-11 bg-white dark:bg-[#1E293B] border border-slate-200 dark:border-slate-700/80 rounded-xl pl-9 pr-4 text-xs sm:text-sm text-charcoal dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-orange-500/40 focus:border-industrial-orange shadow-inner"
           />
         </div>
@@ -67,45 +230,242 @@ export const VendorRegistryPage: React.FC = () => {
               <span>Querying Vendor Database...</span>
             </div>
           ) : filtered.length === 0 ? (
-            <div className="py-16 text-center text-slate-400 font-mono text-xs">
-              <Building2 className="w-10 h-10 text-slate-300 dark:text-slate-600 mx-auto mb-3" />
-              <p className="font-semibold text-charcoal-700 dark:text-charcoal-300">No approved vendors matched your search.</p>
+            <div className="py-16 text-center text-slate-400 space-y-2">
+              <Building2 className="w-10 h-10 text-slate-300 dark:text-slate-600 mx-auto mb-2" />
+              <p className="font-semibold text-slate-700 dark:text-slate-300 text-sm">
+                {activeTab === 'APPROVED' ? 'No approved refractory manufacturers yet.' : 'No pending vendor applications awaiting review.'}
+              </p>
+              <p className="text-xs text-slate-500 max-w-sm mx-auto">
+                {activeTab === 'APPROVED'
+                  ? 'Start the workflow by onboarding your first vendor or approving applications.'
+                  : 'All manufacturer applications have been audited and resolved.'}
+              </p>
             </div>
           ) : (
-            <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="bg-slate-50/80 dark:bg-slate-900/80 border-b border-slate-200 dark:border-slate-800 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
-                  <th className="py-3 px-5">Vendor Code</th>
-                  <th className="py-3 px-5">Manufacturer Name</th>
-                  <th className="py-3 px-5">Headquarters / Country</th>
-                  <th className="py-3 px-5">Approval Scope</th>
-                  <th className="py-3 px-5 text-right">Accreditation</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-100 dark:divide-slate-800/70">
-                {filtered.map((v, idx) => (
-                  <tr key={v.id} className={idx % 2 === 0 ? 'bg-white dark:bg-[#1E293B]' : 'bg-slate-50/50 dark:bg-slate-900/30'}>
-                    <td className="py-3.5 px-5 font-bold text-charcoal-900 dark:text-white font-mono">{v.vendor_code}</td>
-                    <td className="py-3.5 px-5 font-semibold text-slate-800 dark:text-slate-200 font-sans">{v.name}</td>
-                    <td className="py-3.5 px-5 text-slate-600 dark:text-slate-400 font-sans flex items-center gap-1.5">
-                      <MapPin className="w-3.5 h-3.5 text-slate-400" />
-                      <span>{v.country || 'Austria / Global'}</span>
-                    </td>
-                    <td className="py-3.5 px-5 text-slate-600 dark:text-slate-400 font-sans">
-                      High-Alumina, Magnesia-Carbon & Fused Zirconia
-                    </td>
-                    <td className="py-3.5 px-5 text-right">
-                      <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-500/20 dark:text-emerald-300 dark:border-emerald-500/30">
-                        <ShieldCheck className="w-3 h-3 text-emerald-600 dark:text-emerald-400" />
-                        <span>R-01 Certified</span>
-                      </span>
-                    </td>
+            <>
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="bg-slate-50/80 dark:bg-slate-900/80 border-b border-slate-200 dark:border-slate-800 text-[11px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider">
+                    <th className="py-3 px-5">Vendor Code</th>
+                    <th className="py-3 px-5">Manufacturer Name</th>
+                    <th className="py-3 px-5">Plant Location &amp; Contact</th>
+                    <th className="py-3 px-5">Accreditation Status</th>
+                    <th className="py-3 px-5 text-right">Admin Action</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800/70">
+                  {filtered.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE).map((v, idx) => (
+                    <tr
+                      key={v.id}
+                      className={idx % 2 === 0 ? 'bg-white dark:bg-[#1E293B]' : 'bg-slate-50/50 dark:bg-slate-900/30'}
+                    >
+                      <td className="py-3.5 px-5 font-bold text-charcoal-900 dark:text-white font-mono text-xs">
+                        {v.vendor_code}
+                      </td>
+                      <td className="py-3.5 px-5 font-semibold text-slate-800 dark:text-slate-200 font-sans text-sm">
+                        {v.name}
+                        {v.registration_notes && (
+                          <span className="block text-[11px] font-normal text-slate-500 italic mt-0.5">
+                            {v.registration_notes}
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-3.5 px-5 text-slate-600 dark:text-slate-400 font-sans text-xs">
+                        <div className="space-y-0.5">
+                          <span className="inline-flex items-center gap-1.5 font-medium text-slate-800 dark:text-slate-200">
+                            <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                            <span>{v.plant_location || v.country || 'India'}</span>
+                          </span>
+                          {v.contact_person && (
+                            <span className="block text-[11px] text-slate-500">
+                              {v.contact_person} {v.contact_email ? `• ${v.contact_email}` : ''}
+                            </span>
+                          )}
+                        </div>
+                      </td>
+                      <td className="py-3.5 px-5">
+                        {v.status === 'APPROVED' ? (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-500/20 dark:text-emerald-300 dark:border-emerald-500/30">
+                            <ShieldCheck className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                            <span>Danieli Corus Approved</span>
+                          </span>
+                        ) : v.status === 'REJECTED' ? (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200">
+                            <XCircle className="w-3.5 h-3.5 text-rose-600" />
+                            <span>Application Rejected</span>
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200 dark:bg-amber-500/20 dark:text-amber-300 dark:border-amber-500/30">
+                            <Clock className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                            <span>Pending QA Audit</span>
+                          </span>
+                        )}
+                      </td>
+                      <td className="py-3.5 px-5 text-right">
+                        {v.status === 'APPROVED' ? (
+                          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-500/20 dark:text-emerald-300 dark:border-emerald-500/30">
+                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                            <span>Qualified Supplier</span>
+                          </span>
+                        ) : (
+                          <div className="inline-flex items-center gap-2">
+                            <button
+                              onClick={() => handleApproveVendor(v.id)}
+                              disabled={actionLoadingId === v.id}
+                              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition shadow-xs disabled:opacity-50"
+                            >
+                              {actionLoadingId === v.id ? (
+                                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                              ) : (
+                                <CheckCircle2 className="w-3.5 h-3.5" />
+                              )}
+                              <span>Approve</span>
+                            </button>
+                            <button
+                              onClick={() => handleRejectVendor(v.id)}
+                              disabled={actionLoadingId === v.id}
+                              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-200 hover:bg-rose-50 text-rose-600 text-xs font-bold transition disabled:opacity-50"
+                            >
+                              <X className="w-3.5 h-3.5" />
+                              <span>Reject</span>
+                            </button>
+                          </div>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              <TablePagination
+                currentPage={currentPage}
+                totalItems={filtered.length}
+                pageSize={PAGE_SIZE}
+                onPageChange={setCurrentPage}
+              />
+            </>
           )}
         </div>
+
+        {/* Onboard New Vendor Modal */}
+        {showRegisterModal && (
+          <div className="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+            <div className="bg-white dark:bg-[#1E293B] rounded-2xl border border-slate-200 dark:border-slate-800 max-w-md w-full p-6 space-y-4 shadow-2xl">
+              <div className="flex items-center justify-between">
+                <div>
+                  <span className="text-[10px] font-bold uppercase tracking-wider text-[#D75D36] block">
+                    Supplier Qualification
+                  </span>
+                  <h3 className="text-xl font-bold text-slate-900 dark:text-white tracking-tight mt-0.5">
+                    Onboard Refractory Vendor
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowRegisterModal(false)}
+                  className="p-1 rounded-lg text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <p className="text-xs text-slate-500 dark:text-slate-400">
+                Register a new brick or castable manufacturer into Danieli Corus procurement directory.
+              </p>
+
+              <form onSubmit={handleCreateVendor} className="space-y-4">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                    Organization / Manufacturer Name *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={newVendor.organization_name}
+                    onChange={(e) =>
+                      setNewVendor({ ...newVendor, organization_name: e.target.value })
+                    }
+                    className="w-full h-10 px-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:border-industrial-orange font-sans"
+                  />
+                </div>
+
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                      Vendor Code *
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={newVendor.vendor_code}
+                      onChange={(e) =>
+                        setNewVendor({ ...newVendor, vendor_code: e.target.value.toUpperCase() })
+                      }
+                      className="w-full h-10 px-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm font-mono text-slate-900 dark:text-white focus:outline-none focus:border-industrial-orange uppercase"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-bold text-slate-700 dark:text-slate-300 mb-1">
+                      Country
+                    </label>
+                    <input
+                      type="text"
+                      value={newVendor.organization_country}
+                      onChange={(e) =>
+                        setNewVendor({
+                          ...newVendor,
+                          organization_country: e.target.value.toUpperCase(),
+                        })
+                      }
+                      className="w-full h-10 px-3 rounded-xl bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs sm:text-sm font-mono text-slate-900 dark:text-white focus:outline-none focus:border-industrial-orange uppercase"
+                    />
+                  </div>
+                </div>
+
+                <label className="flex items-center gap-2.5 p-3 rounded-xl border border-slate-200 dark:border-slate-700/80 bg-slate-50 dark:bg-slate-900 cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={newVendor.iso_certified}
+                    onChange={(e) =>
+                      setNewVendor({ ...newVendor, iso_certified: e.target.checked })
+                    }
+                    className="w-4 h-4 rounded text-industrial-orange focus:ring-orange-500"
+                  />
+                  <div>
+                    <span className="text-xs font-bold text-slate-800 dark:text-slate-200 block">
+                      ISO 9001 Audited Supplier
+                    </span>
+                    <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                      Manufacturer has passed Danieli Corus technical qualification audit.
+                    </span>
+                  </div>
+                </label>
+
+                <div className="pt-2 flex items-center justify-end gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowRegisterModal(false)}
+                    className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={isSubmitting}
+                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#D75D36] hover:bg-[#BE4D29] text-white text-xs font-bold shadow-sm transition disabled:opacity-50"
+                  >
+                    {isSubmitting ? (
+                      <Loader2 className="w-4 h-4 animate-spin" />
+                    ) : (
+                      <Plus className="w-4 h-4" />
+                    )}
+                    <span>Complete Onboarding</span>
+                  </button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
       </div>
     </LIMSLayout>
   );
