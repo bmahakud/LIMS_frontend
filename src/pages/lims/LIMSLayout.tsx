@@ -619,7 +619,7 @@ export const LIMSLayout: React.FC<{ children: React.ReactNode }> = ({ children }
 
       {/* Main Shell: Refined Medium-Dark Slate Sidebar + Crisp Light Canvas */}
       <div className="flex-1 flex min-h-0">
-        <aside className="w-72 xl:w-80 shrink-0 bg-[#1E293B] border-r border-slate-700/80 hidden lg:flex flex-col py-5 px-3.5 select-none">
+        <aside className="w-72 shrink-0 bg-[#1E293B] border-r border-slate-700/80 hidden lg:flex flex-col py-5 px-3.5 select-none">
           <div className="px-3 mb-3">
             <span className="text-xs font-bold uppercase tracking-wider text-slate-400">
               Laboratory Modules

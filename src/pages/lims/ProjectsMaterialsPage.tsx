@@ -4,6 +4,8 @@ import { apiClient, ApiError } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { LIMSLayout } from './LIMSLayout';
 import { TablePagination } from '../../components/common/TablePagination';
+import { ThemedNativeSelect } from '../../components/common/ThemedSelect';
+import { showNextStep } from '../../components/common/Toast';
 
 export const ProjectsMaterialsPage: React.FC = () => {
   const { activeMembership } = useAuth();
@@ -170,8 +172,13 @@ export const ProjectsMaterialsPage: React.FC = () => {
           target_completion: projectForm.target_completion || null,
         }),
       });
-      setToastMessage(`Project "${projectForm.code}" created successfully!`);
-      setTimeout(() => setToastMessage(''), 4000);
+      showNextStep({
+        title: 'Project created',
+        message: `Project "${projectForm.code}" has been created.`,
+        next: 'Add its material grades and lots here, or register a sample for testing.',
+        nextLabel: 'Register a Sample',
+        nextPath: '/lims/samples/new',
+      });
       setIsProjectModalOpen(false);
       setProjectForm({
         code: '',
@@ -334,8 +341,13 @@ export const ProjectsMaterialsPage: React.FC = () => {
           manufacturing_date: lotForm.manufacturing_date || null,
         }),
       });
-      setToastMessage(`Material Lot "${lotForm.lot_number}" registered successfully!`);
-      setTimeout(() => setToastMessage(''), 4000);
+      showNextStep({
+        title: 'Material lot registered',
+        message: `Material Lot "${lotForm.lot_number}" has been registered.`,
+        next: 'Register a sample from this lot for testing.',
+        nextLabel: 'Register a Sample',
+        nextPath: '/lims/samples/new',
+      });
       setIsLotModalOpen(false);
       setLotForm({
         lot_number: '',
@@ -559,40 +571,46 @@ export const ProjectsMaterialsPage: React.FC = () => {
                 <table className="w-full text-left border-collapse">
                   <thead>
                     <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                      <th className="py-3 px-5">Grade Code</th>
-                      <th className="py-3 px-5">Material Grade Name</th>
-                      <th className="py-3 px-5">Category / Application</th>
-                      <th className="py-3 px-5">DC Code</th>
-                      <th className="py-3 px-5">Chemistry / Service Temp</th>
-                      <th className="py-3 px-5 text-right">Standard Status</th>
-                      {isSuperAdmin && <th className="py-3 px-5 text-right">Actions</th>}
+                      <th className="py-3 px-3.5">Grade Code</th>
+                      <th className="py-3 px-3.5">Material Grade Name</th>
+                      <th className="py-3 px-3.5">Category / Application</th>
+                      <th className="py-3 px-3.5">DC Code</th>
+                      <th className="py-3 px-3.5">Chemistry / Service Temp</th>
+                      <th className="py-3 px-3.5 text-right">Standard Status</th>
+                      {isSuperAdmin && <th className="py-3 px-3.5 text-right">Actions</th>}
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     {materials.slice((materialPage - 1) * PAGE_SIZE, materialPage * PAGE_SIZE).map((m, idx) => (
                       <tr key={m.id} className={idx % 2 === 0 ? 'bg-white' : 'bg-slate-50/50'}>
-                        <td className="py-3.5 px-5 font-bold text-slate-900 font-mono text-xs">{m.code}</td>
-                        <td className="py-3.5 px-5 font-semibold text-slate-800 text-sm">{m.name}</td>
-                        <td className="py-3.5 px-5 text-slate-600 text-xs">
-                          <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium bg-slate-100 text-slate-700 border border-slate-200">
+                        <td className="py-3.5 px-3.5 font-bold text-slate-900 font-mono text-xs">{m.code}</td>
+                        <td className="py-3.5 px-3.5 font-semibold text-slate-800 text-sm">
+                          {String(m.name || '').split(' ').map((w: string, i: number) => (
+                            <React.Fragment key={i}>{i > 0 && ' '}<span className="whitespace-nowrap">{w}</span></React.Fragment>
+                          ))}
+                        </td>
+                        <td className="py-3.5 px-3.5 text-slate-600 text-xs">
+                          <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-medium bg-slate-100 text-slate-700 border border-slate-200 whitespace-nowrap">
                             {m.category?.replace(/_/g, ' ') || 'General Refractory'}
                           </span>
                         </td>
-                        <td className="py-3.5 px-5 text-slate-600 font-mono text-xs">{m.dc_code || '—'}</td>
-                        <td className="py-3.5 px-5 text-slate-500 text-xs font-mono">
-                          {m.nominal_al2o3_pct ? `Al₂O₃: ${m.nominal_al2o3_pct}% ` : ''}
-                          {m.nominal_sio2_pct ? `SiO₂: ${m.nominal_sio2_pct}% ` : ''}
-                          {m.max_service_temp_c ? `(${m.max_service_temp_c}°C)` : ''}
+                        <td className="py-3.5 px-3.5 text-slate-600 font-mono text-xs">{m.dc_code || '—'}</td>
+                        <td className="py-3.5 px-3.5 text-slate-500 text-xs font-mono !whitespace-normal">
+                          <span className="block whitespace-nowrap">
+                            {m.nominal_al2o3_pct ? `Al₂O₃ ${m.nominal_al2o3_pct}% ` : ''}
+                            {m.nominal_sio2_pct ? `SiO₂ ${m.nominal_sio2_pct}%` : ''}
+                          </span>
+                          {m.max_service_temp_c ? <span className="block text-slate-400">max {m.max_service_temp_c}°C</span> : ''}
                           {!m.nominal_al2o3_pct && !m.nominal_sio2_pct && !m.max_service_temp_c && '—'}
                         </td>
-                        <td className="py-3.5 px-5 text-right text-xs">
+                        <td className="py-3.5 px-3.5 text-right text-xs">
                           <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200">
                             <ShieldCheck className="w-3 h-3 text-emerald-600" />
                             Accredited
                           </span>
                         </td>
                         {isSuperAdmin && (
-                          <td className="py-3.5 px-5 text-right">
+                          <td className="py-3.5 px-3.5 text-right">
                             <button
                               onClick={() => handleDeleteMaterial(m)}
                               title="Delete Material Grade"
@@ -704,7 +722,7 @@ export const ProjectsMaterialsPage: React.FC = () => {
                       )}
                     </div>
                   ) : (
-                    <select
+                    <ThemedNativeSelect
                       value={projectForm.client}
                       onChange={(e) => setProjectForm({ ...projectForm, client: e.target.value })}
                       required
@@ -716,7 +734,7 @@ export const ProjectsMaterialsPage: React.FC = () => {
                           {c.name}
                         </option>
                       ))}
-                    </select>
+                    </ThemedNativeSelect>
                   )}
                 </div>
               </div>
@@ -839,7 +857,7 @@ export const ProjectsMaterialsPage: React.FC = () => {
                   <label className="block text-xs font-semibold text-slate-700 mb-1">
                     Project Campaign *
                   </label>
-                  <select
+                  <ThemedNativeSelect
                     value={lotForm.project}
                     onChange={(e) => setLotForm({ ...lotForm, project: e.target.value })}
                     required
@@ -850,7 +868,7 @@ export const ProjectsMaterialsPage: React.FC = () => {
                         {p.code} ({p.name})
                       </option>
                     ))}
-                  </select>
+                  </ThemedNativeSelect>
                 </div>
               </div>
 
@@ -906,7 +924,7 @@ export const ProjectsMaterialsPage: React.FC = () => {
                     </div>
                     <div>
                       <label className="block text-[11px] font-semibold text-slate-600 mb-0.5">Refractory Category *</label>
-                      <select
+                      <ThemedNativeSelect
                         value={newMaterialCategory}
                         onChange={(e) => setNewMaterialCategory(e.target.value)}
                         className={inputClass}
@@ -917,7 +935,7 @@ export const ProjectsMaterialsPage: React.FC = () => {
                         <option value="MORTARS">Refractory Mortars &amp; Jointing Mixes</option>
                         <option value="CARBON_MICROPOROUS">Carbon &amp; Microporous Blocks</option>
                         <option value="INSULATING_FIREBRICK">Insulating Firebricks (IFB)</option>
-                      </select>
+                      </ThemedNativeSelect>
                     </div>
                     <div className="flex items-center justify-between pt-1">
                       {addMaterialError ? (
@@ -936,7 +954,7 @@ export const ProjectsMaterialsPage: React.FC = () => {
                     </div>
                   </div>
                 ) : (
-                  <select
+                  <ThemedNativeSelect
                     value={lotForm.material}
                     onChange={(e) => setLotForm({ ...lotForm, material: e.target.value })}
                     required
@@ -948,7 +966,7 @@ export const ProjectsMaterialsPage: React.FC = () => {
                         {m.name} ({m.code})
                       </option>
                     ))}
-                  </select>
+                  </ThemedNativeSelect>
                 )}
               </div>
 
@@ -956,7 +974,7 @@ export const ProjectsMaterialsPage: React.FC = () => {
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Manufacturer / Vendor *
                 </label>
-                <select
+                <ThemedNativeSelect
                   value={lotForm.vendor}
                   onChange={(e) => setLotForm({ ...lotForm, vendor: e.target.value })}
                   required
@@ -968,7 +986,7 @@ export const ProjectsMaterialsPage: React.FC = () => {
                       {v.name} [{v.vendor_code}]
                     </option>
                   ))}
-                </select>
+                </ThemedNativeSelect>
               </div>
 
               <div className="grid grid-cols-2 gap-3.5">
@@ -1093,7 +1111,7 @@ export const ProjectsMaterialsPage: React.FC = () => {
                 <label className="block text-xs font-semibold text-slate-700 mb-1">
                   Refractory Classification Category *
                 </label>
-                <select
+                <ThemedNativeSelect
                   value={materialForm.category}
                   onChange={(e) => setMaterialForm({ ...materialForm, category: e.target.value })}
                   required
@@ -1105,7 +1123,7 @@ export const ProjectsMaterialsPage: React.FC = () => {
                   <option value="MORTARS">Refractory Mortars &amp; Jointing Mixes</option>
                   <option value="CARBON_MICROPOROUS">Carbon &amp; Microporous Blocks</option>
                   <option value="INSULATING_FIREBRICK">Insulating Firebricks (IFB)</option>
-                </select>
+                </ThemedNativeSelect>
               </div>
 
               <div className="grid grid-cols-3 gap-3">

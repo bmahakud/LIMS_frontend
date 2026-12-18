@@ -15,7 +15,7 @@ export const TEST_CATALOGUE: Record<string, TestMeta> = {
     shortName: 'Density',
     meaning: 'Measures how dense and heavy the brick is (compactness)',
     standard: 'ISO 5017',
-    unit: 'g/cm³',
+    unit: 'kg/m³',
     discipline: 'Physical',
   },
   AP: {
@@ -33,7 +33,7 @@ export const TEST_CATALOGUE: Record<string, TestMeta> = {
     shortName: 'True Density',
     meaning: 'Measures absolute grain density of pulverized brick free of all pores',
     standard: 'ISO 5018',
-    unit: 'g/cm³',
+    unit: 'kg/m³',
     discipline: 'Physical',
   },
   TRUE_POROSITY: {
@@ -96,14 +96,14 @@ export const TEST_CATALOGUE: Record<string, TestMeta> = {
     shortName: 'High-Heat Softening',
     meaning: 'Measures exact temperature at which the brick slumps under mechanical weight',
     standard: 'ISO 1893',
-    unit: '°C (T0.5 / T1.0 / T2.0)',
+    unit: '°C (T0.5% / T2% / T5%)',
     discipline: 'Thermo-Mechanical',
   },
   CREEP: {
     code: 'CREEP',
     name: 'Creep in Compression',
     shortName: 'Long-Term Heat Sag',
-    meaning: 'Measures continuous deformation over 25–50 hours of constant high heat and stress',
+    meaning: 'Measures continuous deformation over 20–50 hours of constant high heat and stress',
     standard: 'ISO 3187',
     unit: '% deformation',
     discipline: 'Thermo-Mechanical',
@@ -272,4 +272,61 @@ export function inferPresetKey(sampleCategory: string, materialName = ''): strin
     return 'DENSE_ALUMINA';
   }
   return 'STANDARD_R01';
+}
+
+
+/**
+ * Testing standards per material family, from DC Procedure R-01 page 4
+ * ("Testing Standards to be followed"). Columns: Bricks (Dense / Insulation),
+ * Castables, Gunning, Plastics & Ramming mixes, and Mortars.
+ */
+export type MaterialFamily = 'DENSE' | 'INSULATION' | 'CASTABLE' | 'MORTAR' | 'CARBON';
+
+const R01_STANDARDS: Record<string, Partial<Record<MaterialFamily, string>>> = {
+  BD: { DENSE: 'ISO 5017', INSULATION: 'ISO 5016', CASTABLE: 'ISO 1927-6' },
+  TRUE_DENSITY: { DENSE: 'ISO 5018', CASTABLE: 'ISO 1927-6' },
+  AP: { DENSE: 'ISO 5017', CASTABLE: 'ISO 1927-6' },
+  TRUE_POROSITY: { DENSE: 'ISO 5017', CASTABLE: 'ISO 1927-6' },
+  CCS: { DENSE: 'ISO 10059-1', INSULATION: 'ISO 8895', CASTABLE: 'ISO 1927-6' },
+  PLC: { DENSE: 'ISO 2478', INSULATION: 'ISO 2477', CASTABLE: 'ISO 1927-6' },
+  CREEP: { DENSE: 'ISO 3187', CASTABLE: 'ISO 1927-6' },
+  RUL: { DENSE: 'ISO 1893', CASTABLE: 'ISO 1927-6' },
+  TC: { DENSE: 'ISO 8894-2', INSULATION: 'ISO 8894-2', CASTABLE: 'ISO 1927-8', CARBON: 'DIN 51908' },
+  CHEMICAL_ANALYSIS: { DENSE: 'ISO 12677', INSULATION: 'ISO 12677', CASTABLE: 'ISO 1927-3', MORTAR: 'ISO 12677' },
+  GRAIN_SIZE: { CASTABLE: 'ISO 1927-3', MORTAR: 'ISO 13765-5' },
+  FLOW: { CASTABLE: 'ISO 1927-4' },
+  ABRASION: { CASTABLE: 'ISO 1927-8' },
+  ALKALI_RESISTANCE: { DENSE: 'ASTM C 452' },
+  BONDING_STRENGTH: { MORTAR: 'ISO 13765-4' },
+  JOINT_STABILITY: { MORTAR: 'ISO 13765-3' },
+  MOR: { DENSE: 'ISO 5013-1986', INSULATION: 'ISO 5013-1985', CASTABLE: 'ISO 1927-6' },
+  REVERSIBLE_THERMAL_EXP: { DENSE: 'EN 993-19', INSULATION: 'EN 993-19', CASTABLE: 'EN 993-19' },
+  ASH_CONTENT: { CARBON: 'DIN 51903' },
+};
+
+export function materialFamilyForPreset(presetKey?: string | null): MaterialFamily {
+  switch (presetKey) {
+    case 'INSULATION_BRICK':
+      return 'INSULATION';
+    case 'CASTABLE_MONOLITHIC':
+      return 'CASTABLE';
+    case 'MORTAR':
+      return 'MORTAR';
+    case 'CARBON_BLOCK':
+      return 'CARBON';
+    default:
+      return 'DENSE';
+  }
+}
+
+/** The R-01 standard for a test on this preset's material type (falls back to the dense-brick standard). */
+export function standardFor(code: string, presetKey?: string | null): string {
+  const family = materialFamilyForPreset(presetKey);
+  return R01_STANDARDS[code]?.[family] || TEST_CATALOGUE[code]?.standard || 'ISO Standards';
+}
+
+/** Text saved as "Testing Standards Followed" on the checklist, e.g. "BD: ISO 5017; AP: ISO 5017; ...". */
+export function standardsSummary(tests: string[], presetKey?: string | null): string {
+  if (!tests.length) return 'DC Procedure R-01 / ISO Standards';
+  return tests.map((code) => `${TEST_CATALOGUE[code]?.name || code}: ${standardFor(code, presetKey)}`).join("; ");
 }

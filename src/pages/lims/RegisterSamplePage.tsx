@@ -8,7 +8,17 @@ import {
   R01_TESTS,
   TEST_PRESETS,
   inferPresetKey,
+  standardFor,
+  standardsSummary,
 } from '../../constants/testPresets';
+import {
+  ChecklistConditionsFields,
+  EMPTY_CONDITIONS,
+  conditionsPayload,
+  type ChecklistConditions,
+} from '../../components/lims/ChecklistConditionsFields';
+import { ThemedNativeSelect } from '../../components/common/ThemedSelect';
+import { useToastMessage, showNextStep } from '../../components/common/Toast';
 
 export const RegisterSamplePage: React.FC = () => {
   const navigate = useNavigate();
@@ -32,6 +42,7 @@ export const RegisterSamplePage: React.FC = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+  useToastMessage(errorMessage, 'error');
   const [customCategory, setCustomCategory] = useState('');
 
   // Standard Test Preset & Customize State (Procedure R-01)
@@ -41,10 +52,15 @@ export const RegisterSamplePage: React.FC = () => {
   const [selectedTests, setSelectedTests] = useState<string[]>(['BD', 'AP', 'CCS', 'PLC', 'CHEMICAL_ANALYSIS']);
   const [plcTemp, setPlcTemp] = useState('1500');
   const [plcHours, setPlcHours] = useState('5.0');
+  // Phase 2: tests added beyond the predefined set need a reason
+  const [addOnReason, setAddOnReason] = useState('');
+  // R-01 checklist conditions: CCS temp/soaking, TC T1-T4, Others
+  const [conditions, setConditions] = useState<ChecklistConditions>(EMPTY_CONDITIONS);
 
   const [formData, setFormData] = useState({
-    sample_code: `SMP-2026-${Math.floor(100 + Math.random() * 900)}`,
-    crc_code: `${Math.floor(87500 + Math.random() * 499)}`,
+    // Blank = the server generates a unique code (DC-SMP-<year>-0001 / next CRC number)
+    sample_code: '',
+    crc_code: '',
     material_lot: '',
     current_facility: '',
     sample_category: 'BRICKS',
@@ -136,6 +152,9 @@ export const RegisterSamplePage: React.FC = () => {
     }
   };
 
+  const presetTests = TEST_PRESETS.find((p) => p.key === selectedPresetKey)?.tests || [];
+  const additionalTests = selectedTests.filter((t) => !presetTests.includes(t));
+
   const toggleTestCode = (code: string) => {
     setHasManuallyCustomized(true);
     setSelectedTests((prev) =>
@@ -203,6 +222,12 @@ export const RegisterSamplePage: React.FC = () => {
         setShowAddLot(false);
       }
 
+      if (additionalTests.length > 0 && addOnReason.trim().length < 5) {
+        setErrorMessage('Please give a reason (min 5 characters) for the tests added beyond the predefined set.');
+        setIsSubmitting(false);
+        return;
+      }
+
       if (!lotId || !formData.current_facility) {
         setErrorMessage('Please select a material lot and receiving facility.');
         setIsSubmitting(false);
@@ -217,7 +242,8 @@ export const RegisterSamplePage: React.FC = () => {
         ...formData,
         material_lot: lotId,
         notes: finalNotes,
-        crc_code: formData.crc_code.trim() || null,
+        sample_code: formData.sample_code.trim(),
+        crc_code: formData.crc_code.trim(),
       };
       const created = await apiClient.request<any>('/api/v1/samples/samples/', {
         method: 'POST',
@@ -233,11 +259,22 @@ export const RegisterSamplePage: React.FC = () => {
             chemical_elements: selectedTests.includes('CHEMICAL_ANALYSIS')
               ? ['Al2O3', 'SiO2', 'Fe2O3', 'TiO2', 'K2O', 'Na2O', 'CaO', 'MgO', 'P2O5']
               : [],
-            testing_standards_followed: 'Danieli Corus / ISO Standards',
+            testing_standards_followed: standardsSummary(selectedTests, selectedPresetKey),
+            ...conditionsPayload(conditions, selectedTests),
+            preset_key: selectedPresetKey,
+            additional_tests: additionalTests,
+            additional_tests_reason: additionalTests.length > 0 ? addOnReason.trim() : '',
           }),
         });
       }
       navigate(`/lims/samples/${created.id}`);
+      showNextStep({
+        title: 'Sample registered',
+        message: `Sample ${created.sample_code} has been registered with its unique sample and CRC codes.`,
+        next: 'When the sample arrives at the lab, record its intake and inspection (by web, or by scanning its QR with the mobile app).',
+        nextLabel: 'Go to Intake & Inspection',
+        nextPath: `/lims/receipt?sample=${created.id}`,
+      });
     } catch (err) {
       if (err instanceof ApiError) {
         setErrorMessage(err.message);
@@ -314,14 +351,14 @@ export const RegisterSamplePage: React.FC = () => {
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-5">
                 <div>
                   <label className="block text-sm font-medium text-slate-700 mb-1">
-                    Sample Code (Pallet ID) *
+                    Sample Code (Pallet ID)
                   </label>
-                  <p className="text-[11px] text-slate-500 mb-1.5">Supplier crate / delivery pallet tag</p>
+                  <p className="text-[11px] text-slate-500 mb-1.5">Supplier pallet tag, or leave blank to auto-generate</p>
                   <input
                     type="text"
-                    required
                     value={formData.sample_code}
                     onChange={(e) => setFormData({ ...formData, sample_code: e.target.value })}
+                    placeholder="Auto: DC-SMP-2026-0001"
                     className={`${inputClass} font-mono font-medium`}
                   />
                 </div>
@@ -330,12 +367,12 @@ export const RegisterSamplePage: React.FC = () => {
                   <label className="block text-sm font-medium text-slate-700 mb-1">
                     CRC Lab Code
                   </label>
-                  <p className="text-[11px] text-slate-500 mb-1.5">Blind testing ledger ID (e.g. 87934)</p>
+                  <p className="text-[11px] text-slate-500 mb-1.5">Blind testing ledger ID, or leave blank to auto-generate</p>
                   <input
                     type="text"
                     value={formData.crc_code}
                     onChange={(e) => setFormData({ ...formData, crc_code: e.target.value })}
-                    placeholder="e.g. 87563"
+                    placeholder="Auto: next CRC number"
                     className={`${inputClass} font-mono font-medium`}
                   />
                 </div>
@@ -345,7 +382,7 @@ export const RegisterSamplePage: React.FC = () => {
                     Sample Category *
                   </label>
                   <p className="text-[11px] text-slate-500 mb-1.5">Type of refractory product</p>
-                  <select
+                  <ThemedNativeSelect
                     value={formData.sample_category}
                     onChange={(e) => setFormData({ ...formData, sample_category: e.target.value })}
                     className={inputClass}
@@ -355,7 +392,7 @@ export const RegisterSamplePage: React.FC = () => {
                     <option value="INSULATION">Thermal Insulation Bricks &amp; Boards</option>
                     <option value="MORTAR">High-Temp Jointing Mortar</option>
                     <option value="OTHER">Other / Custom Category</option>
-                  </select>
+                  </ThemedNativeSelect>
                 </div>
               </div>
 
@@ -419,7 +456,7 @@ export const RegisterSamplePage: React.FC = () => {
                       </div>
                       <div>
                         <label className="block text-xs font-medium text-slate-700 mb-1">Project Campaign *</label>
-                        <select
+                        <ThemedNativeSelect
                           value={newLotForm.project}
                           onChange={(e) => setNewLotForm({ ...newLotForm, project: e.target.value })}
                           className={inputClass}
@@ -429,14 +466,14 @@ export const RegisterSamplePage: React.FC = () => {
                               {p.code} ({p.name})
                             </option>
                           ))}
-                        </select>
+                        </ThemedNativeSelect>
                       </div>
                     </div>
 
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                       <div>
                         <label className="block text-xs font-medium text-slate-700 mb-1">Refractory Material Grade *</label>
-                        <select
+                        <ThemedNativeSelect
                           value={newLotForm.material}
                           onChange={(e) => setNewLotForm({ ...newLotForm, material: e.target.value })}
                           className={inputClass}
@@ -446,11 +483,11 @@ export const RegisterSamplePage: React.FC = () => {
                               {m.name} ({m.code})
                             </option>
                           ))}
-                        </select>
+                        </ThemedNativeSelect>
                       </div>
                       <div>
                         <label className="block text-xs font-medium text-slate-700 mb-1">Manufacturer / Vendor *</label>
-                        <select
+                        <ThemedNativeSelect
                           value={newLotForm.vendor}
                           onChange={(e) => setNewLotForm({ ...newLotForm, vendor: e.target.value })}
                           className={inputClass}
@@ -460,7 +497,7 @@ export const RegisterSamplePage: React.FC = () => {
                               {v.name} [{v.vendor_code}]
                             </option>
                           ))}
-                        </select>
+                        </ThemedNativeSelect>
                       </div>
                     </div>
 
@@ -503,7 +540,7 @@ export const RegisterSamplePage: React.FC = () => {
                     </div>
                   </div>
                 ) : (
-                  <select
+                  <ThemedNativeSelect
                     value={formData.material_lot}
                     onChange={(e) => setFormData({ ...formData, material_lot: e.target.value })}
                     required
@@ -518,7 +555,7 @@ export const RegisterSamplePage: React.FC = () => {
                         </option>
                       ))
                     )}
-                  </select>
+                  </ThemedNativeSelect>
                 )}
               </div>
 
@@ -528,7 +565,7 @@ export const RegisterSamplePage: React.FC = () => {
                     Receiving Facility *
                   </label>
                   <p className="text-[11px] text-slate-500 mb-1.5">Testing laboratory site</p>
-                  <select
+                  <ThemedNativeSelect
                     value={formData.current_facility}
                     onChange={(e) => setFormData({ ...formData, current_facility: e.target.value })}
                     required
@@ -539,7 +576,7 @@ export const RegisterSamplePage: React.FC = () => {
                         {f.name}
                       </option>
                     ))}
-                  </select>
+                  </ThemedNativeSelect>
                 </div>
 
                 <div>
@@ -640,7 +677,7 @@ export const RegisterSamplePage: React.FC = () => {
                   <label className="block text-xs font-medium text-slate-700 mb-1">
                     Standard Brick / Material Test Preset *
                   </label>
-                  <select
+                  <ThemedNativeSelect
                     value={selectedPresetKey}
                     onChange={(e) => applyPreset(e.target.value)}
                     className={inputClass}
@@ -650,7 +687,7 @@ export const RegisterSamplePage: React.FC = () => {
                         {p.label}
                       </option>
                     ))}
-                  </select>
+                  </ThemedNativeSelect>
                   <p className="text-[11px] text-slate-500 mt-1">
                     {TEST_PRESETS.find((p) => p.key === selectedPresetKey)?.description}
                   </p>
@@ -666,6 +703,25 @@ export const RegisterSamplePage: React.FC = () => {
                     </span>
                   ))}
                 </div>
+
+                {additionalTests.length > 0 && (
+                  <div className="p-3 rounded-lg border border-amber-300 bg-amber-50 space-y-2">
+                    <div className="text-xs font-semibold text-amber-800">
+                      Added beyond the predefined set:{' '}
+                      {additionalTests.map((c) => TEST_CATALOGUE[c]?.name || c).join(', ')}
+                    </div>
+                    <label className="block text-xs font-semibold text-slate-700">
+                      Reason for additional tests <span className="text-[#D75D36]">*</span>
+                    </label>
+                    <textarea
+                      value={addOnReason}
+                      onChange={(e) => setAddOnReason(e.target.value)}
+                      rows={2}
+                      placeholder="e.g. Client requested RUL confirmation for this lot"
+                      className="w-full px-3 py-2 rounded-lg border border-slate-300 bg-white text-xs outline-none focus:border-[#D75D36]"
+                    />
+                  </div>
+                )}
 
                 {isCustomizingTests && (
                   <div className="pt-2 space-y-3 border-t border-slate-200">
@@ -718,7 +774,7 @@ export const RegisterSamplePage: React.FC = () => {
                             />
                             <div className="min-w-0">
                               <div className="font-bold text-slate-900">{info?.name || code}</div>
-                              <div className="text-[10px] text-slate-500">{info?.standard} • {info?.unit}</div>
+                              <div className="text-[10px] text-slate-500">{standardFor(code, selectedPresetKey)} • {info?.unit}</div>
                             </div>
                           </label>
                         );
@@ -753,6 +809,14 @@ export const RegisterSamplePage: React.FC = () => {
                       </div>
                     )}
                   </div>
+                )}
+
+                {selectedTests.length > 0 && (
+                  <ChecklistConditionsFields
+                    selectedTests={selectedTests}
+                    value={conditions}
+                    onChange={setConditions}
+                  />
                 )}
               </div>
 

@@ -23,6 +23,8 @@ import {
   ApiError
 } from '../../api/client';
 import { useTheme } from '../../context/ThemeContext';
+import { ThemedNativeSelect } from '../../components/common/ThemedSelect';
+import { useToastMessage } from '../../components/common/Toast';
 
 export const UserCreatePage: React.FC = () => {
   const { theme } = useTheme();
@@ -52,6 +54,8 @@ export const UserCreatePage: React.FC = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
+  useToastMessage(errorMsg, 'error');
+  useToastMessage(successMsg, 'success');
 
   useEffect(() => {
     const fetchMeta = async () => {
@@ -334,7 +338,7 @@ export const UserCreatePage: React.FC = () => {
                 <label className="block mb-1 text-gray-500 dark:text-charcoal-400 font-semibold">
                   Enterprise Organization
                 </label>
-                <select
+                <ThemedNativeSelect
                   value={selectedOrgId}
                   onChange={e => handleOrgChange(e.target.value)}
                   className={`w-full px-3 py-2 rounded-lg border outline-none transition-colors ${
@@ -346,14 +350,14 @@ export const UserCreatePage: React.FC = () => {
                       {org.name} ({org.country})
                     </option>
                   ))}
-                </select>
+                </ThemedNativeSelect>
               </div>
 
               <div>
                 <label className="block mb-1 text-gray-500 dark:text-charcoal-400 font-semibold">
                   Testing Facility
                 </label>
-                <select
+                <ThemedNativeSelect
                   value={selectedFacilityId}
                   onChange={e => handleFacilityChange(e.target.value)}
                   className={`w-full px-3 py-2 rounded-lg border outline-none transition-colors ${
@@ -365,14 +369,14 @@ export const UserCreatePage: React.FC = () => {
                       {fac.name} [{fac.code}]
                     </option>
                   ))}
-                </select>
+                </ThemedNativeSelect>
               </div>
 
               <div>
                 <label className="block mb-1 text-gray-500 dark:text-charcoal-400 font-semibold">
                   Laboratory Area (Optional)
                 </label>
-                <select
+                <ThemedNativeSelect
                   value={selectedAreaId}
                   onChange={e => setSelectedAreaId(e.target.value)}
                   className={`w-full px-3 py-2 rounded-lg border outline-none transition-colors ${
@@ -385,7 +389,7 @@ export const UserCreatePage: React.FC = () => {
                       {area.name} [{area.code}]
                     </option>
                   ))}
-                </select>
+                </ThemedNativeSelect>
               </div>
             </div>
           </div>
@@ -402,7 +406,7 @@ export const UserCreatePage: React.FC = () => {
                 <label className="block mb-1 text-gray-500 dark:text-charcoal-400 font-semibold">
                   Assigned Security Role <span className="text-industrial-orange">*</span>
                 </label>
-                <select
+                <ThemedNativeSelect
                   value={form.role_type}
                   onChange={e => setForm({ ...form, role_type: e.target.value })}
                   className={`w-full px-3 py-2 rounded-lg border outline-none transition-colors ${
@@ -410,18 +414,18 @@ export const UserCreatePage: React.FC = () => {
                   }`}
                 >
                   {roles.map(r => (
-                    <option key={r.id} value={r.role_type}>
-                      {r.name} ({r.role_type})
+                    <option key={r.id} value={r.role_type} disabled={r.role_type === 'AUTHORIZED_APPROVER'}>
+                      {r.name} ({r.role_type}){r.role_type === 'AUTHORIZED_APPROVER' ? ' — assigned via secure CLI only' : ''}
                     </option>
                   ))}
-                </select>
+                </ThemedNativeSelect>
               </div>
 
               <div>
                 <label className="block mb-1 text-gray-500 dark:text-charcoal-400 font-semibold">
                   Initial Account Status
                 </label>
-                <select
+                <ThemedNativeSelect
                   value={form.is_active ? 'ACTIVE' : 'INACTIVE'}
                   onChange={e => setForm({ ...form, is_active: e.target.value === 'ACTIVE' })}
                   className={`w-full px-3 py-2 rounded-lg border outline-none transition-colors ${
@@ -430,7 +434,7 @@ export const UserCreatePage: React.FC = () => {
                 >
                   <option value="ACTIVE">Active (Immediate operational login)</option>
                   <option value="INACTIVE">Inactive (Requires subsequent activation)</option>
-                </select>
+                </ThemedNativeSelect>
               </div>
             </div>
 

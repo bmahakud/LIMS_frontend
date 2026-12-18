@@ -12,6 +12,8 @@ export const VendorRegisterPage: React.FC = () => {
   const [contactPhone, setContactPhone] = useState('');
   const [isoCertified, setIsoCertified] = useState(true);
   const [notes, setNotes] = useState('');
+  const [portalPassword, setPortalPassword] = useState('');
+  const [portalPasswordConfirm, setPortalPasswordConfirm] = useState('');
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [successData, setSuccessData] = useState<any>(null);
@@ -19,8 +21,24 @@ export const VendorRegisterPage: React.FC = () => {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setIsSubmitting(true);
     setErrorMsg(null);
+    if (portalPassword.length < 8) {
+      setErrorMsg('Portal password must be at least 8 characters.');
+      return;
+    }
+    if (!/[A-Za-z]/.test(portalPassword) || !/[0-9]/.test(portalPassword)) {
+      setErrorMsg('Portal password must contain at least one letter and one number.');
+      return;
+    }
+    if (vendorCode.trim() && portalPassword.toLowerCase().includes(vendorCode.trim().toLowerCase())) {
+      setErrorMsg('Portal password must not contain your vendor code.');
+      return;
+    }
+    if (portalPassword !== portalPasswordConfirm) {
+      setErrorMsg('The two portal passwords do not match.');
+      return;
+    }
+    setIsSubmitting(true);
 
     try {
       const res = await apiClient.request<any>('/api/v1/projects/vendors/self-register/', {
@@ -35,6 +53,7 @@ export const VendorRegisterPage: React.FC = () => {
           contact_phone: contactPhone.trim(),
           iso_certified: isoCertified,
           notes: notes.trim(),
+          portal_password: portalPassword,
         }),
       });
       setSuccessData(res);
@@ -270,6 +289,38 @@ export const VendorRegisterPage: React.FC = () => {
                       />
                     </div>
                   </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">
+                      Portal Password * <span className="font-normal text-slate-500">(8+ characters, a letter and a number)</span>
+                    </label>
+                    <input
+                      type="password"
+                      required
+                      minLength={8}
+                      autoComplete="new-password"
+                      value={portalPassword}
+                      onChange={(e) => setPortalPassword(e.target.value)}
+                      className="w-full h-10 px-3 rounded-lg bg-white border border-slate-300 text-xs sm:text-sm text-slate-900 focus:outline-none focus:border-[#D75D36]"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs font-semibold text-slate-700 mb-1">Confirm Password *</label>
+                    <input
+                      type="password"
+                      required
+                      minLength={8}
+                      autoComplete="new-password"
+                      value={portalPasswordConfirm}
+                      onChange={(e) => setPortalPasswordConfirm(e.target.value)}
+                      className="w-full h-10 px-3 rounded-lg bg-white border border-slate-300 text-xs sm:text-sm text-slate-900 focus:outline-none focus:border-[#D75D36]"
+                    />
+                  </div>
+                  <p className="sm:col-span-2 text-[11px] text-slate-500 -mt-2">
+                    You will use your vendor code or email with this password to sign in to the Vendor Portal once Danieli Corus approves your registration.
+                  </p>
                 </div>
 
                 <div className="pt-2">

@@ -36,6 +36,8 @@ import {
 } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
+import { ThemedNativeSelect } from '../../components/common/ThemedSelect';
+import { useToastMessage } from '../../components/common/Toast';
 
 export const UserDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -63,6 +65,7 @@ export const UserDetailPage: React.FC = () => {
   // Status / Feedback
   const [isActionLoading, setIsActionLoading] = useState(false);
   const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' } | null>(null);
+  useToastMessage(toast?.message, toast?.type === 'error' ? 'error' : 'success');
 
   const loadUserData = async () => {
     if (!id) return;
@@ -79,7 +82,8 @@ export const UserDetailPage: React.FC = () => {
       setOrganizations(facData.organizations || []);
       setAuditHistory(historyData.events || []);
 
-      if (rolesData.length > 0) setSelectedRole(rolesData[0].id);
+      const firstAssignable = rolesData.find((r) => r.role_type !== 'AUTHORIZED_APPROVER') || rolesData[0];
+      if (firstAssignable) setSelectedRole(firstAssignable.id);
       if (facData.organizations?.[0]?.facilities?.[0]) {
         setSelectedFacility(facData.organizations[0].facilities[0].id);
       }
@@ -587,7 +591,7 @@ export const UserDetailPage: React.FC = () => {
 
             <div>
               <label className="block mb-1 text-gray-400 font-semibold">Security Role</label>
-              <select
+              <ThemedNativeSelect
                 value={selectedRole}
                 onChange={(e) => setSelectedRole(e.target.value)}
                 className={`w-full p-2 rounded-lg border ${
@@ -595,16 +599,16 @@ export const UserDetailPage: React.FC = () => {
                 }`}
               >
                 {roles.map((r) => (
-                  <option key={r.id} value={r.id}>
-                    {r.name} ({r.role_type})
+                  <option key={r.id} value={r.id} disabled={r.role_type === 'AUTHORIZED_APPROVER'}>
+                    {r.name} ({r.role_type}){r.role_type === 'AUTHORIZED_APPROVER' ? ' — assigned via secure CLI only' : ''}
                   </option>
                 ))}
-              </select>
+              </ThemedNativeSelect>
             </div>
 
             <div>
               <label className="block mb-1 text-gray-400 font-semibold">Testing Facility</label>
-              <select
+              <ThemedNativeSelect
                 value={selectedFacility}
                 onChange={(e) => setSelectedFacility(e.target.value)}
                 className={`w-full p-2 rounded-lg border ${
@@ -616,7 +620,7 @@ export const UserDetailPage: React.FC = () => {
                     {f.name} [{f.code}]
                   </option>
                 ))}
-              </select>
+              </ThemedNativeSelect>
             </div>
 
             <div className="flex items-center gap-2 pt-1">

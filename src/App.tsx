@@ -26,6 +26,8 @@ import { UserDetailPage } from './pages/lims/UserDetailPage';
 import { UserEditPage } from './pages/lims/UserEditPage';
 import { VendorRegisterPage } from './pages/vendor/VendorRegisterPage';
 import { VendorPortalPage } from './pages/vendor/VendorPortalPage';
+import { VendorForgotPasswordPage, VendorResetPasswordPage } from './pages/vendor/VendorPasswordPages';
+import { ToastHost, NextStepHost } from './components/common/Toast';
 
 export const App: React.FC = () => {
   return (
@@ -46,6 +48,8 @@ export const App: React.FC = () => {
             {/* Vendor Supply Chain Portal Routes */}
             <Route path="/vendor/register" element={<VendorRegisterPage />} />
             <Route path="/vendor/portal" element={<VendorPortalPage />} />
+            <Route path="/vendor/forgot-password" element={<VendorForgotPasswordPage />} />
+            <Route path="/vendor/reset-password" element={<VendorResetPasswordPage />} />
             <Route path="/vendor/login" element={<Navigate to="/vendor/portal" replace />} />
 
             {/* Protected Phase 1 LIMS Application Routes */}
@@ -73,7 +77,9 @@ export const App: React.FC = () => {
             {/* Fallback */}
             <Route path="*" element={<Navigate to="/" replace />} />
           </Routes>
+          <NextStepHost />
         </BrowserRouter>
+        <ToastHost />
       </AuthProvider>
     </ThemeProvider>
   );

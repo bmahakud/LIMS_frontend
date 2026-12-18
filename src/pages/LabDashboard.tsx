@@ -18,16 +18,152 @@ import {
 import { useAuth } from '../context/AuthContext';
 import { apiClient } from '../api/client';
 import { LIMSLayout } from './lims/LIMSLayout';
+import { TablePagination } from '../components/common/TablePagination';
 
 const STATUS_BADGE: Record<string, string> = {
   REGISTERED: 'bg-slate-100 text-slate-700 border-slate-200',
+  DISPATCHED: 'bg-violet-50 text-violet-700 border-violet-200',
   RECEIVED: 'bg-sky-50 text-sky-700 border-sky-200',
-  IN_PREPARATION: 'bg-amber-50 text-amber-700 border-amber-200',
-  IN_TESTING: 'bg-[#FFF4F0] text-[#B84522] border-[#FBD8CC]',
-  PENDING_REVIEW: 'bg-indigo-50 text-indigo-700 border-indigo-200',
-  APPROVED: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-  REPORTED: 'bg-emerald-50 text-emerald-800 border-emerald-200',
-  REJECTED: 'bg-rose-50 text-rose-700 border-rose-200',
+  HELD_DAMAGED: 'bg-rose-50 text-rose-700 border-rose-200',
+  PREPARATION: 'bg-amber-50 text-amber-700 border-amber-200',
+  TESTING: 'bg-[#FFF4F0] text-[#B84522] border-[#FBD8CC]',
+  QA_REVIEW: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+  REPORT_ISSUED: 'bg-emerald-50 text-emerald-700 border-emerald-200',
+  STORED: 'bg-slate-100 text-slate-600 border-slate-200',
+  DISPOSED: 'bg-slate-100 text-slate-500 border-slate-200',
+};
+
+const STATUS_LABEL: Record<string, string> = {
+  REGISTERED: 'Registered',
+  DISPATCHED: 'In Transit',
+  RECEIVED: 'Received',
+  HELD_DAMAGED: 'Held — Damaged',
+  PREPARATION: 'Preparation',
+  TESTING: 'Testing',
+  QA_REVIEW: 'QA Review',
+  REPORT_ISSUED: 'Report Issued',
+  STORED: 'Stored',
+  DISPOSED: 'Disposed',
+};
+
+// Two-series monthly chart colours (validated for colour-blind separation and contrast on white).
+const SERIES_SAMPLES = '#257de0';
+const SERIES_CERTS = '#D75D36';
+
+const MonthlyTrendChart: React.FC<{ months: any[] }> = ({ months }) => {
+  const [hover, setHover] = useState<number | null>(null);
+  const [showTable, setShowTable] = useState(false);
+  const max = Math.max(1, ...months.map((m) => Math.max(m.samples_registered || 0, m.certificates_issued || 0)));
+  const ticks = max <= 4 ? Array.from({ length: max + 1 }, (_, i) => i) : [0, Math.round(max / 2), max];
+  const H = 160;
+  return (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between gap-3 flex-wrap">
+        <div className="flex items-center gap-4 text-xs text-slate-600">
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-2.5 h-2.5 rounded-sm" style={{ background: SERIES_SAMPLES }} /> Samples registered
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span className="w-2.5 h-2.5 rounded-sm" style={{ background: SERIES_CERTS }} /> Certificates issued
+          </span>
+        </div>
+        <button
+          onClick={() => setShowTable((v) => !v)}
+          className="text-xs font-semibold text-[#D75D36] hover:text-[#BE4D29] hover:underline"
+        >
+          {showTable ? 'Show chart' : 'Show table'}
+        </button>
+      </div>
+
+      {showTable ? (
+        <div className="overflow-x-auto">
+          <table className="w-full text-xs">
+            <thead>
+              <tr className="text-left text-slate-500 border-b border-slate-200">
+                <th className="py-2 pr-4 font-semibold">Month</th>
+                <th className="py-2 pr-4 font-semibold">Samples Registered</th>
+                <th className="py-2 pr-4 font-semibold">Certificates Issued</th>
+                <th className="py-2 pr-4 font-semibold">Average TAT</th>
+                <th className="py-2 pr-4 font-semibold">QA Decisions</th>
+                <th className="py-2 pr-4 font-semibold">Rejection Rate</th>
+              </tr>
+            </thead>
+            <tbody>
+              {months.map((m: any) => (
+                <tr key={m.month} className="border-b border-slate-100 text-slate-800">
+                  <td className="py-2 pr-4 font-semibold">{m.label}</td>
+                  <td className="py-2 pr-4 tabular-nums">{m.samples_registered}</td>
+                  <td className="py-2 pr-4 tabular-nums">{m.certificates_issued}</td>
+                  <td className="py-2 pr-4 tabular-nums">{m.average_tat_days == null ? '—' : `${m.average_tat_days}d`}</td>
+                  <td className="py-2 pr-4 tabular-nums">{m.decisions}</td>
+                  <td className="py-2 pr-4 tabular-nums">{m.rejection_rate_pct == null ? '—' : `${m.rejection_rate_pct}%`}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <div className="flex gap-2">
+          {/* y axis */}
+          <div className="relative w-6 shrink-0 text-[10px] text-slate-400 tabular-nums" style={{ height: H }}>
+            {ticks.map((t) => (
+              <span key={t} className="absolute right-0 -translate-y-1/2" style={{ top: H - (t / max) * H }}>
+                {t}
+              </span>
+            ))}
+          </div>
+          <div className="flex-1 min-w-0">
+            <div className="relative" style={{ height: H }}>
+              {ticks.map((t) => (
+                <div key={t} className="absolute inset-x-0 border-t border-slate-100" style={{ top: H - (t / max) * H }} />
+              ))}
+              <div className="absolute inset-0 flex items-end">
+                {months.map((m: any, i: number) => (
+                  <div
+                    key={m.month}
+                    className={`relative flex-1 h-full flex items-end justify-center gap-[2px] cursor-default rounded-md ${hover === i ? 'bg-slate-50' : ''}`}
+                    onMouseEnter={() => setHover(i)}
+                    onMouseLeave={() => setHover(null)}
+                  >
+                    <div
+                      className="w-3.5 sm:w-5 rounded-t"
+                      style={{ height: `${((m.samples_registered || 0) / max) * 100}%`, background: SERIES_SAMPLES, minHeight: m.samples_registered ? 3 : 0 }}
+                    />
+                    <div
+                      className="w-3.5 sm:w-5 rounded-t"
+                      style={{ height: `${((m.certificates_issued || 0) / max) * 100}%`, background: SERIES_CERTS, minHeight: m.certificates_issued ? 3 : 0 }}
+                    />
+                    {hover === i && (
+                      <div className="absolute bottom-full mb-2 left-1/2 -translate-x-1/2 z-10 w-44 rounded-lg bg-white border border-slate-200 shadow-lg p-2.5 text-[11px] text-slate-700 space-y-1 pointer-events-none">
+                        <p className="font-bold text-slate-900">{m.label}</p>
+                        <p className="flex items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-sm" style={{ background: SERIES_SAMPLES }} />Samples</span>
+                          <span className="font-semibold tabular-nums">{m.samples_registered}</span>
+                        </p>
+                        <p className="flex items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-1.5"><span className="w-2 h-2 rounded-sm" style={{ background: SERIES_CERTS }} />Certificates</span>
+                          <span className="font-semibold tabular-nums">{m.certificates_issued}</span>
+                        </p>
+                        <p className="flex justify-between gap-2"><span>Average TAT</span><span className="font-semibold tabular-nums">{m.average_tat_days == null ? '—' : `${m.average_tat_days}d`}</span></p>
+                        <p className="flex justify-between gap-2"><span>Rejection rate</span><span className="font-semibold tabular-nums">{m.rejection_rate_pct == null ? '—' : `${m.rejection_rate_pct}%`}</span></p>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+            <div className="flex mt-1.5 border-t border-slate-200 pt-1.5">
+              {months.map((m: any) => (
+                <span key={m.month} className="flex-1 text-center text-[11px] text-slate-500 font-medium">
+                  {m.label}
+                </span>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
 };
 
 export const LabDashboard: React.FC = () => {
@@ -36,6 +172,7 @@ export const LabDashboard: React.FC = () => {
 
   const [stats, setStats] = useState<any>(null);
   const [recentSamples, setRecentSamples] = useState<any[]>([]);
+  const [recentPage, setRecentPage] = useState(1);
   const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
@@ -47,7 +184,7 @@ export const LabDashboard: React.FC = () => {
           : '';
         const [statsData, samplesData] = await Promise.all([
           apiClient.request<any>(`/api/v1/laboratory/dashboard/stats/${facilityParam}`),
-          apiClient.request<any>('/api/v1/samples/samples/?limit=8'),
+          apiClient.request<any>('/api/v1/samples/samples/'),
         ]);
         setStats(statsData);
         setRecentSamples(samplesData.results || samplesData || []);
@@ -201,10 +338,10 @@ export const LabDashboard: React.FC = () => {
         </div>
 
         {/* Two-Column Operational Workspace */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
           {/* Left Panel: Operational Workflow Pipeline */}
-          <div className="lg:col-span-4 space-y-6">
-            <div className="bg-white rounded-xl border border-slate-200 shadow-xs p-6 space-y-4">
+          <div className="lg:col-span-4 flex min-w-0">
+            <div className="flex-1 min-w-0 bg-white rounded-xl border border-slate-200 shadow-xs p-6 space-y-4">
               <div>
                 <span className="text-xs font-semibold uppercase tracking-wider text-[#D75D36]">
                   Testing Operations
@@ -221,11 +358,11 @@ export const LabDashboard: React.FC = () => {
 
               <div className="space-y-2 pt-1">
                 {[
-                  { stage: '1', title: 'Intake & Inspection', desc: 'Condition verified & barcoded', count: stats?.samples?.total ?? 0, path: '/lims/receipt' },
-                  { stage: '2', title: 'Work Order Dispatch', desc: 'Assigned to physical/thermal bay', count: stats?.work_orders?.in_progress ?? 0, path: '/lims/work-orders' },
-                  { stage: '3', title: 'Instrumental Testing', desc: 'Physical, mechanical & chemical runs', count: stats?.samples?.in_testing ?? 0, path: '/lims/results' },
-                  { stage: '4', title: 'Quality Review & Approval', desc: 'Verified against Danieli standards', count: stats?.role_stats?.decisions_pending_approver ?? 0, path: '/lims/qa-review' },
-                  { stage: '5', title: 'Certificate Issuance', desc: 'Official ISO/IEC 17025 test report', count: stats?.quality?.reports_issued ?? 0, path: '/lims/reports' },
+                  { stage: '1', title: 'Intake & Inspection', desc: 'Awaiting or received', count: (stats?.samples?.awaiting_receipt ?? 0) + (stats?.samples?.received ?? 0), path: '/lims/receipt' },
+                  { stage: '2', title: 'Work Order Dispatch', desc: 'Open work orders', count: stats?.work_orders?.active ?? 0, path: '/lims/work-orders' },
+                  { stage: '3', title: 'Instrumental Testing', desc: 'Preparation & testing', count: stats?.samples?.in_testing ?? 0, path: '/lims/results' },
+                  { stage: '4', title: 'QA Review & Approval', desc: 'Awaiting sign-off', count: stats?.role_stats?.decisions_pending_approver ?? 0, path: '/lims/qa-review' },
+                  { stage: '5', title: 'Certificate Issuance', desc: 'Issued so far', count: stats?.quality?.reports_issued ?? 0, path: '/lims/reports' },
                 ].map((step) => (
                   <div
                     key={step.stage}
@@ -256,7 +393,7 @@ export const LabDashboard: React.FC = () => {
           </div>
 
           {/* Right Panel: Live Recent Samples Table */}
-          <div className="lg:col-span-8 bg-white rounded-xl border border-slate-200 shadow-xs p-6 space-y-4">
+          <div className="lg:col-span-8 min-w-0 bg-white rounded-xl border border-slate-200 shadow-xs p-6 space-y-4 flex flex-col">
             <div className="flex items-end justify-between gap-4">
               <div>
                 <span className="text-xs font-semibold uppercase tracking-wider text-[#D75D36]">
@@ -314,47 +451,41 @@ export const LabDashboard: React.FC = () => {
                 </div>
               </div>
             ) : (
-              <div className="overflow-x-auto -mx-6 px-6 sm:mx-0 sm:px-0">
-                <table className="w-full text-left border-collapse min-w-[540px]">
+              <div className="overflow-x-auto flex-1">
+                <table className="w-full text-left border-collapse">
                   <thead>
                     <tr className="border-b border-slate-200 text-xs font-semibold text-slate-500 uppercase tracking-wider">
-                      <th className="py-3 pr-4">CRC / Sample</th>
-                      <th className="py-3 px-4">Lot &amp; Quality</th>
-                      <th className="py-3 px-4">Project</th>
-                      <th className="py-3 px-4">Status</th>
-                      <th className="py-3 pl-4 text-right">Action</th>
+                      <th className="py-3 pr-3">Sample / Project</th>
+                      <th className="py-3 px-3">Material &amp; Lot</th>
+                      <th className="py-3 px-3">Status</th>
+                      <th className="py-3 pl-3 text-right">Action</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 text-sm">
-                    {recentSamples.map((s) => (
+                    {recentSamples.slice((recentPage - 1) * 6, recentPage * 6).map((s) => (
                       <tr key={s.id} className="hover:bg-slate-50 transition-colors">
-                        <td className="py-3.5 pr-4 whitespace-nowrap">
-                          <span className="inline-block px-2.5 py-0.5 rounded bg-[#FFF4F0] border border-[#FBD8CC] text-[#B84522] font-mono text-xs font-semibold">
+                        <td className="py-3 pr-3 align-middle">
+                          <span className="inline-block px-2 py-0.5 rounded bg-[#FFF4F0] border border-[#FBD8CC] text-[#B84522] font-mono text-xs font-semibold break-all">
                             {s.crc_code || s.sample_code}
                           </span>
-                          {s.crc_code && (
-                            <span className="block text-xs text-slate-400 font-mono mt-0.5">
-                              {s.sample_code}
-                            </span>
-                          )}
+                          <span className="block text-[11px] text-slate-500 font-mono mt-1">
+                            {s.crc_code ? `${s.sample_code} · ` : ''}{s.project_code}
+                          </span>
                         </td>
-                        <td className="py-3.5 px-4">
-                          <span className="font-medium text-slate-900 block">{s.material_name}</span>
-                          <span className="text-xs text-slate-500">{s.lot_number}</span>
+                        <td className="py-3 px-3 align-middle">
+                          <span className="font-medium text-slate-900 block text-sm whitespace-nowrap">{s.material_name}</span>
+                          <span className="text-[11px] text-slate-500 font-mono">{s.lot_number}</span>
                         </td>
-                        <td className="py-3.5 px-4 font-mono text-xs text-slate-600">
-                          {s.project_code}
-                        </td>
-                        <td className="py-3.5 px-4 whitespace-nowrap">
+                        <td className="py-3 px-3 whitespace-nowrap align-middle">
                           <span
                             className={`inline-block px-2.5 py-0.5 rounded-full text-xs font-semibold border ${
                               STATUS_BADGE[s.status] || 'bg-slate-100 text-slate-700 border-slate-200'
                             }`}
                           >
-                            {s.status.replace(/_/g, ' ')}
+                            {STATUS_LABEL[s.status] || s.status.replace(/_/g, ' ')}
                           </span>
                         </td>
-                        <td className="py-3.5 pl-4 text-right whitespace-nowrap">
+                        <td className="py-3 pl-3 text-right whitespace-nowrap align-middle">
                           <button
                             onClick={() => navigate(`/lims/samples/${s.id}`)}
                             className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md border border-slate-200 bg-white hover:border-[#D75D36] hover:text-[#D75D36] text-xs font-medium text-slate-700 transition-colors"
@@ -367,6 +498,33 @@ export const LabDashboard: React.FC = () => {
                     ))}
                   </tbody>
                 </table>
+                <TablePagination
+                  currentPage={recentPage}
+                  totalItems={recentSamples.length}
+                  pageSize={6}
+                  onPageChange={setRecentPage}
+                />
+              </div>
+            )}
+
+            {stats?.samples && (
+              <div className="mt-auto pt-4 border-t border-slate-100">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 mb-2">Samples by stage</p>
+                <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
+                  {[
+                    { label: 'Awaiting receipt', value: stats.samples.awaiting_receipt },
+                    { label: 'Received', value: stats.samples.received },
+                    { label: 'In testing', value: stats.samples.in_testing },
+                    { label: 'Held / damaged', value: stats.samples.held_damaged },
+                    { label: 'Report issued', value: stats.samples.approved },
+                    { label: 'Stored', value: stats.samples.archived },
+                  ].map((b) => (
+                    <div key={b.label} className="rounded-lg bg-slate-50 border border-slate-200/80 px-2.5 py-2 text-center">
+                      <p className="text-base font-bold text-slate-900 tabular-nums">{b.value ?? 0}</p>
+                      <p className="text-[10px] text-slate-500 font-medium leading-tight">{b.label}</p>
+                    </div>
+                  ))}
+                </div>
               </div>
             )}
           </div>
@@ -375,88 +533,206 @@ export const LabDashboard: React.FC = () => {
         {/* Phase 3 KPI Analytics: TAT, Rejection Rate, Vendor Scorecards & Instrument Utilisation */}
         {stats && (
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-            <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-4">
-              <div>
-                <span className="text-xs font-semibold uppercase tracking-wider text-[#D75D36]">
-                  Turnaround &amp; Quality KPIs
-                </span>
-                <h2 className="text-base font-bold text-slate-900 mt-0.5">
-                  TAT &amp; Rejection Rate
-                </h2>
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div className="p-3.5 rounded-lg bg-slate-50 border border-slate-200">
-                  <p className="text-[11px] font-semibold text-slate-500 uppercase">Avg TAT</p>
-                  <p className="text-xl font-bold text-slate-900 mt-1">
-                    {stats.turnaround_time?.average_tat_days ?? 0}d
-                  </p>
-                  <p className="text-[11px] text-emerald-700 mt-0.5">
-                    {stats.turnaround_time?.sla_compliance_pct ?? 100}% SLA on-time
-                  </p>
+            {/* Card 1: TAT & Rejection Rate */}
+            <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-5">
+              <div className="flex items-start justify-between">
+                <div>
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-[#D75D36]">
+                    Turnaround &amp; Quality KPIs
+                  </span>
+                  <h2 className="text-lg font-bold text-slate-900 mt-0.5">
+                    TAT &amp; Rejection Rate
+                  </h2>
                 </div>
-                <div className="p-3.5 rounded-lg bg-slate-50 border border-slate-200">
-                  <p className="text-[11px] font-semibold text-slate-500 uppercase">Rejection Rate</p>
-                  <p className="text-xl font-bold text-slate-900 mt-1">
-                    {stats.phase3_kpis?.rejection_rate_pct ?? 0}%
-                  </p>
-                  <p className="text-[11px] text-slate-500 mt-0.5">
-                    {stats.phase3_kpis?.rejected_decisions ?? 0} of {stats.phase3_kpis?.total_decisions ?? 0} decided
-                  </p>
+                <div className="w-9 h-9 rounded-lg bg-[#FFF4F0] border border-[#FBD8CC] flex items-center justify-center text-[#D75D36]">
+                  <Activity className="w-4 h-4" />
+                </div>
+              </div>
+
+              <div className="space-y-4">
+                <div className="p-4 rounded-xl bg-slate-50/80 border border-slate-200/80 space-y-2">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-slate-600 whitespace-nowrap">Average Turnaround</span>
+                    <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 whitespace-nowrap">
+                      {stats.turnaround_time?.sla_compliance_pct == null
+                        ? 'No data yet'
+                        : `${stats.turnaround_time.sla_compliance_pct}% on time`}
+                    </span>
+                  </div>
+                  <div className="flex items-baseline gap-2">
+                    <span className="text-3xl font-extrabold text-slate-900 tracking-tight">
+                      {stats.turnaround_time?.average_tat_days == null
+                        ? '—'
+                        : `${stats.turnaround_time.average_tat_days}d`}
+                    </span>
+                    <span className="text-xs text-slate-500">
+                      {stats.turnaround_time?.average_tat_days == null
+                        ? 'No certificate issued yet'
+                        : `/ ${stats.turnaround_time?.sla_target_days ?? 7}d SLA target`}
+                    </span>
+                  </div>
+                  <div className="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
+                    <div
+                      className="h-full bg-emerald-500 rounded-full transition-all"
+                      style={{ width: `${Math.min(100, stats.turnaround_time?.sla_compliance_pct ?? 0)}%` }}
+                    />
+                  </div>
+                </div>
+
+                <div className="p-4 rounded-xl bg-slate-50/80 border border-slate-200/80 space-y-2">
+                  <div className="flex items-baseline justify-between">
+                    <span className="text-xs font-semibold text-slate-600">QA Rejection Rate</span>
+                    <span className="text-[11px] font-medium text-slate-500">
+                      {stats.phase3_kpis?.rejected_decisions ?? 0} of {stats.phase3_kpis?.total_decisions ?? 0} decided
+                    </span>
+                  </div>
+                  <div className="flex items-baseline gap-2">
+                    <span className="text-3xl font-extrabold text-slate-900 tracking-tight">
+                      {stats.phase3_kpis?.rejection_rate_pct ?? 0}%
+                    </span>
+                    <span className="text-xs text-slate-500">Non-conforming lots</span>
+                  </div>
+                  <div className="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
+                    <div
+                      className={`h-full rounded-full transition-all ${
+                        (stats.phase3_kpis?.rejection_rate_pct ?? 0) > 10 ? 'bg-rose-500' : 'bg-emerald-500'
+                      }`}
+                      style={{ width: `${Math.max(4, Math.min(100, stats.phase3_kpis?.rejection_rate_pct ?? 0))}%` }}
+                    />
+                  </div>
                 </div>
               </div>
             </div>
 
-            <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-3">
-              <div>
-                <span className="text-xs font-semibold uppercase tracking-wider text-[#D75D36]">
-                  Supplier Quality
-                </span>
-                <h2 className="text-base font-bold text-slate-900 mt-0.5">
-                  Vendor Scorecard
-                </h2>
+            {/* Card 2: Vendor Scorecard */}
+            <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-5">
+              <div className="flex items-start justify-between">
+                <div>
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-[#D75D36]">
+                    Supplier Quality
+                  </span>
+                  <h2 className="text-lg font-bold text-slate-900 mt-0.5">
+                    Vendor Scorecard
+                  </h2>
+                </div>
+                <div className="w-9 h-9 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-700">
+                  <Building2 className="w-4 h-4" />
+                </div>
               </div>
+
               {(stats.phase3_kpis?.vendor_scorecard || []).length === 0 ? (
-                <p className="text-xs text-slate-500 py-4">No vendor samples recorded yet.</p>
+                <div className="py-10 text-center text-xs text-slate-500 bg-slate-50 rounded-xl border border-dashed border-slate-200">
+                  No vendor samples recorded yet.
+                </div>
               ) : (
-                <div className="space-y-2.5">
-                  {(stats.phase3_kpis?.vendor_scorecard || []).map((v: any, idx: number) => (
-                    <div key={idx} className="flex items-center justify-between text-xs border-b border-slate-100 pb-2 last:border-0">
-                      <span className="font-medium text-slate-800 truncate pr-2">{v.vendor_name}</span>
-                      <span className="font-mono text-slate-600 shrink-0">
-                        {v.approved_samples}/{v.total_samples} ({v.pass_rate_pct}%)
-                      </span>
-                    </div>
-                  ))}
+                <div className="space-y-3.5">
+                  {(stats.phase3_kpis?.vendor_scorecard || []).map((v: any, idx: number) => {
+                    const pct = Number(v.pass_rate_pct || 0);
+                    return (
+                      <div key={idx} className="p-3 rounded-xl bg-slate-50/70 border border-slate-200/70 space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-xs font-bold text-slate-900 truncate">
+                            {v.vendor_name}
+                          </span>
+                          <span
+                            className={`px-2 py-0.5 rounded-full text-[11px] font-bold shrink-0 border ${
+                              pct >= 80
+                                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                : pct > 0
+                                ? 'bg-amber-50 text-amber-700 border-amber-200'
+                                : 'bg-slate-100 text-slate-600 border-slate-200'
+                            }`}
+                          >
+                            {v.approved_samples}/{v.total_samples} ({pct}%)
+                          </span>
+                        </div>
+                        <div className="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
+                          <div
+                            className={`h-full rounded-full transition-all ${
+                              pct >= 80 ? 'bg-emerald-500' : pct > 0 ? 'bg-amber-500' : 'bg-slate-400'
+                            }`}
+                            style={{ width: `${Math.max(pct, 4)}%` }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </div>
 
-            <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-3">
-              <div>
-                <span className="text-xs font-semibold uppercase tracking-wider text-[#D75D36]">
-                  Asset Telemetry
-                </span>
-                <h2 className="text-base font-bold text-slate-900 mt-0.5">
-                  Instrument Utilisation
-                </h2>
+            {/* Card 3: Instrument Utilisation */}
+            <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-5">
+              <div className="flex items-start justify-between">
+                <div>
+                  <span className="text-[11px] font-bold uppercase tracking-wider text-[#D75D36]">
+                    Asset Telemetry
+                  </span>
+                  <h2 className="text-lg font-bold text-slate-900 mt-0.5">
+                    Instrument Utilisation
+                  </h2>
+                </div>
+                <div className="w-9 h-9 rounded-lg bg-slate-100 border border-slate-200 flex items-center justify-center text-slate-700">
+                  <FlaskConical className="w-4 h-4" />
+                </div>
               </div>
+
               {(stats.phase3_kpis?.instrument_utilization || []).length === 0 ? (
-                <p className="text-xs text-slate-500 py-4">No instruments registered yet.</p>
+                <div className="py-10 text-center text-xs text-slate-500 bg-slate-50 rounded-xl border border-dashed border-slate-200">
+                  No instruments registered yet.
+                </div>
               ) : (
-                <div className="space-y-2.5">
-                  {(stats.phase3_kpis?.instrument_utilization || []).map((inst: any, idx: number) => (
-                    <div key={idx} className="flex items-center justify-between text-xs border-b border-slate-100 pb-2 last:border-0">
-                      <span className="font-medium text-slate-800 truncate pr-2">
-                        <span className="font-mono text-[#B84522]">{inst.asset_tag}</span> • {inst.name}
-                      </span>
-                      <span className="font-mono font-semibold text-slate-700 shrink-0">
-                        {inst.runs_count} run(s)
-                      </span>
+                <div className="space-y-3">
+                  {(stats.phase3_kpis?.instrument_utilization || []).filter((i: any) => i.runs_count > 0).length === 0 && (
+                    <div className="py-10 text-center text-xs text-slate-500 bg-slate-50 rounded-xl border border-dashed border-slate-200">
+                      No test runs recorded on any instrument yet.
                     </div>
-                  ))}
+                  )}
+                  {(stats.phase3_kpis?.instrument_utilization || []).filter((i: any) => i.runs_count > 0).map((inst: any, idx: number) => {
+                    const maxRuns = Math.max(
+                      1,
+                      ...(stats.phase3_kpis?.instrument_utilization || []).map((i: any) => i.runs_count || 0)
+                    );
+                    const barPct = inst.runs_count > 0 ? Math.round((inst.runs_count / maxRuns) * 100) : 0;
+                    return (
+                      <div key={idx} className="p-3 rounded-xl bg-slate-50/70 border border-slate-200/70 space-y-2">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className="px-2 py-0.5 rounded bg-[#FFF4F0] border border-[#FBD8CC] text-[#B84522] font-mono text-[11px] font-bold shrink-0">
+                              {inst.asset_tag}
+                            </span>
+                            <span className="text-xs font-semibold text-slate-800 line-clamp-2" title={inst.name}>
+                              {inst.name}
+                            </span>
+                          </div>
+                          <span className="px-2 py-0.5 rounded-full bg-white border border-slate-200 font-mono text-[11px] font-bold text-slate-700 shrink-0">
+                            {inst.runs_count} {inst.runs_count === 1 ? 'run' : 'runs'}
+                          </span>
+                        </div>
+                        <div className="w-full h-1.5 bg-slate-200 rounded-full overflow-hidden">
+                          <div
+                            className="h-full bg-[#D75D36] rounded-full transition-all"
+                            style={{ width: `${barPct}%` }}
+                          />
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </div>
+          </div>
+        )}
+
+        {/* Phase 3 KPI Trends: monthly TAT, certificates and rejection rate */}
+        {stats?.phase3_kpis?.monthly_trends?.length > 0 && (
+          <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-6 space-y-4">
+            <div>
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[#D75D36]">KPI Trends</span>
+              <h2 className="text-lg font-bold text-slate-900 mt-0.5">Last 6 Months</h2>
+              <p className="text-xs text-slate-500 mt-0.5">Hover a month for turnaround time and rejection rate.</p>
+            </div>
+            <MonthlyTrendChart months={stats.phase3_kpis.monthly_trends} />
           </div>
         )}
       </div>

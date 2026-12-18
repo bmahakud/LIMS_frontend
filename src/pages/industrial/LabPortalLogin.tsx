@@ -83,10 +83,11 @@ export const LabPortalLogin: React.FC = () => {
   const [loginSuccess, setLoginSuccess] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
 
-  // Vendor Lookup State (Email-first login)
+  // Vendor sign-in state
   const [vendorCode, setVendorCode] = useState('');
   const [isVerifyingVendor, setIsVerifyingVendor] = useState(false);
-  const [verifiedVendor, setVerifiedVendor] = useState<any>(null);
+  const [vendorPassword, setVendorPassword] = useState('');
+  const [showVendorPassword, setShowVendorPassword] = useState(false);
   const [vendorLookupError, setVendorLookupError] = useState<string | null>(null);
 
   // Photography Slideshow
@@ -143,12 +144,12 @@ export const LabPortalLogin: React.FC = () => {
     }
   };
 
-  // Vendor Lookup & Enter
-  const handleVendorEnter = async (e?: React.FormEvent, directCode?: string) => {
-    if (e) e.preventDefault();
-    const code = (directCode || vendorCode).trim();
-    if (!code) {
-      setVendorLookupError('Please enter your Vendor Code or registered Email.');
+  // Vendor sign-in: registered email or vendor code + portal password
+  const handleVendorEnter = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const vendorLogin = vendorCode.trim();
+    if (!vendorLogin || !vendorPassword) {
+      setVendorLookupError('Enter your registered email or vendor code, and your portal password.');
       return;
     }
 
@@ -156,20 +157,17 @@ export const LabPortalLogin: React.FC = () => {
     setVendorLookupError(null);
 
     try {
-      const res = await apiClient.request<any>(`/api/v1/projects/vendors/portal-lookup/?code=${encodeURIComponent(code)}`);
-      setVerifiedVendor(res);
-      localStorage.setItem('vendor_code', res.vendor_code);
-      setTimeout(() => {
-        navigate('/vendor/portal');
-      }, 300);
+      const res = await apiClient.request<any>('/api/v1/projects/vendors/portal-login/', {
+        method: 'POST',
+        body: JSON.stringify({ login: vendorLogin, password: vendorPassword }),
+      });
+      sessionStorage.setItem('vendor_token', res.token);
+      // After a DC reset the portal asks the vendor to choose their own password first.
+      navigate('/vendor/portal', res.must_change_password ? { state: { mustChangeVendor: res.vendor } } : undefined);
     } catch (err) {
-      setVerifiedVendor(null);
       setVendorLookupError(
-        err instanceof ApiError
-          ? err.message
-          : `No vendor account found matching '${code}'. Please check your code or email.`
+        err instanceof ApiError ? err.message : 'Unable to connect to the laboratory server. Please try again.'
       );
-    } finally {
       setIsVerifyingVendor(false);
     }
   };
@@ -382,20 +380,20 @@ export const LabPortalLogin: React.FC = () => {
               <form onSubmit={handleStaffSubmit} className="space-y-4">
                 <div className="space-y-1.5">
                   <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700">
-                    Laboratory Email
+                    Username
                   </label>
                   <div className="relative">
                     <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                     <input
-                      type="email"
+                      type="text"
                       value={email}
                       onChange={(e) => {
                         setEmail(e.target.value);
                         if (errorMessage) setErrorMessage('');
                       }}
-                      placeholder="name@dcrs.in"
+                      placeholder="Enter username"
                       required
-                      autoComplete="email"
+                      autoComplete="username"
                       className="w-full h-11 pl-10 pr-10 bg-slate-50/60 border border-slate-200 rounded-xl text-sm font-medium text-slate-900 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-[#D75D36] focus:ring-4 focus:ring-[#D75D36]/10 transition-all shadow-sm"
                     />
                     {isEmailValid && (
@@ -461,23 +459,6 @@ export const LabPortalLogin: React.FC = () => {
                 </button>
               </form>
 
-              {/* Demo Credentials Quick-Fill */}
-              <div className="mt-4 pt-3 border-t border-slate-100 flex items-center justify-between text-[11px] text-slate-500">
-                <span>Default Super Admin:</span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setEmail('admin@gmail.com');
-                    setPassword('admin123');
-                    setErrorMessage('');
-                  }}
-                  className="font-mono text-[#D75D36] hover:underline font-bold cursor-pointer"
-                  title="Click to autofill admin credentials"
-                >
-                  admin@gmail.com / admin123 (Autofill)
-                </button>
-              </div>
-
               {/* Bottom Quick-Jump to Vendor */}
               <div className="mt-4 p-3 rounded-xl bg-slate-50 border border-slate-200 text-center">
                 <span className="text-xs text-slate-500 block mb-1.5">
@@ -519,7 +500,7 @@ export const LabPortalLogin: React.FC = () => {
                   Vendor Portal Access
                 </h2>
                 <p className="text-xs text-slate-500 leading-relaxed">
-                  Enter your registered supplier email (or vendor code) to access your dispatch workspace, print crate barcodes, and download official CRC certificates.
+                  Sign in with your registered email or vendor code and your portal password to access your dispatch workspace, print crate barcodes, and download official CRC certificates.
                 </p>
               </div>
 
@@ -531,44 +512,62 @@ export const LabPortalLogin: React.FC = () => {
                 </div>
               )}
 
-              {verifiedVendor && (
-                <div className="mb-5 p-3.5 bg-emerald-50 border border-emerald-200 rounded-xl flex items-center justify-between text-xs text-emerald-900 shadow-sm">
-                  <div className="flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                    <div>
-                      <span className="font-bold">{verifiedVendor.name || verifiedVendor.organization_name}</span>
-                      <span className="text-[11px] text-emerald-700 block">Status: {verifiedVendor.status}</span>
-                    </div>
-                  </div>
-                  <span className="font-mono font-bold px-2 py-0.5 bg-white rounded border border-emerald-300">
-                    {verifiedVendor.vendor_code}
-                  </span>
-                </div>
-              )}
-
-              {/* Vendor Form - Email-First Login */}
-              <form onSubmit={(e) => handleVendorEnter(e)} className="space-y-4">
+              {/* Vendor sign-in form */}
+              <form onSubmit={handleVendorEnter} className="space-y-4">
                 <div className="space-y-1.5">
                   <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700">
-                    Registered Vendor Email
+                    Registered Email or Vendor Code
                   </label>
                   <div className="relative">
                     <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
                     <input
-                      type="email"
+                      type="text"
+                      autoComplete="username"
                       value={vendorCode}
                       onChange={(e) => {
                         setVendorCode(e.target.value);
                         setVendorLookupError(null);
                       }}
-                      placeholder="Enter your registered company email..."
+                      placeholder="e.g. qa@company.com or VND-ABC-01"
                       required
                       className="w-full h-11 pl-10 pr-4 bg-slate-50/60 border border-slate-200 rounded-xl text-sm font-medium text-slate-900 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-[#D75D36] focus:ring-4 focus:ring-[#D75D36]/10 transition-all shadow-sm"
                     />
                   </div>
-                  <p className="text-[11px] text-slate-500">
-                    Enter your company's registered contact email (e.g. your quality or dispatch email).
-                  </p>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-semibold uppercase tracking-wider text-slate-700">
+                    Portal Password
+                  </label>
+                  <div className="relative">
+                    <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type={showVendorPassword ? 'text' : 'password'}
+                      autoComplete="current-password"
+                      value={vendorPassword}
+                      onChange={(e) => {
+                        setVendorPassword(e.target.value);
+                        setVendorLookupError(null);
+                      }}
+                      placeholder="Enter your portal password"
+                      required
+                      className="w-full h-11 pl-10 pr-11 bg-slate-50/60 border border-slate-200 rounded-xl text-sm font-medium text-slate-900 placeholder-slate-400 focus:outline-none focus:bg-white focus:border-[#D75D36] focus:ring-4 focus:ring-[#D75D36]/10 transition-all shadow-sm"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowVendorPassword(!showVendorPassword)}
+                      className="absolute right-3.5 top-1/2 -translate-y-1/2 p-1 rounded-md text-slate-400 hover:text-[#D75D36] transition-colors"
+                      aria-label="Toggle vendor password visibility"
+                    >
+                      {showVendorPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                    </button>
+                  </div>
+                  <Link
+                    to="/vendor/forgot-password"
+                    className="inline-block text-xs font-semibold text-[#D75D36] hover:text-[#BE4D29] hover:underline"
+                  >
+                    Forgot password?
+                  </Link>
                 </div>
 
                 {/* Submit CTA */}
@@ -580,7 +579,7 @@ export const LabPortalLogin: React.FC = () => {
                   {isVerifyingVendor ? (
                     <>
                       <Loader2 className="w-4 h-4 animate-spin" />
-                      <span>Verifying Supplier Account...</span>
+                      <span>Signing in...</span>
                     </>
                   ) : (
                     <>

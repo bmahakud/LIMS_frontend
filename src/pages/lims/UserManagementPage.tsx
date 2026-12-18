@@ -44,6 +44,7 @@ import {
 } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
+import { ThemedNativeSelect } from '../../components/common/ThemedSelect';
 
 export const UserManagementPage: React.FC = () => {
   const { user: currentUser, refreshUser } = useAuth();
@@ -556,7 +557,7 @@ export const UserManagementPage: React.FC = () => {
             {/* Role Filter */}
             <div className="flex items-center gap-1.5 shrink-0">
               <Filter className="w-3.5 h-3.5 text-slate-400" />
-              <select
+              <ThemedNativeSelect
                 value={selectedRoleFilter}
                 onChange={e => setSelectedRoleFilter(e.target.value)}
                 className="py-2 px-2.5 rounded-lg text-xs font-sans border border-slate-200 bg-slate-50 text-slate-900 focus:outline-none focus:ring-1 focus:ring-[#D75D36]"
@@ -567,11 +568,11 @@ export const UserManagementPage: React.FC = () => {
                     {r.name}
                   </option>
                 ))}
-              </select>
+              </ThemedNativeSelect>
             </div>
 
             {/* Status Filter */}
-            <select
+            <ThemedNativeSelect
               value={selectedStatusFilter}
               onChange={e => setSelectedStatusFilter(e.target.value)}
               className="py-2 px-2.5 rounded-lg text-xs font-sans border border-slate-200 bg-slate-50 text-slate-900 focus:outline-none focus:ring-1 focus:ring-[#D75D36] shrink-0"
@@ -579,7 +580,7 @@ export const UserManagementPage: React.FC = () => {
               <option value="ALL">All Statuses</option>
               <option value="ACTIVE">Active Personnel</option>
               <option value="INACTIVE">Inactive Personnel</option>
-            </select>
+            </ThemedNativeSelect>
           </div>
         </div>
 
@@ -632,15 +633,15 @@ export const UserManagementPage: React.FC = () => {
                               {u.first_name?.[0] || 'U'}{u.last_name?.[0] || ''}
                             </div>
                             <div>
-                              <div className="font-sans font-semibold text-sm text-slate-900 dark:text-white flex items-center gap-1.5">
-                                <span>{u.first_name} {u.last_name}</span>
+                              <div className="font-sans font-semibold text-sm text-slate-900 dark:text-white flex items-center flex-wrap gap-1.5">
+                                <span className="whitespace-nowrap">{u.first_name} {u.last_name}</span>
                                 {isSelf && (
-                                  <span className="text-[10px] font-sans font-semibold px-2 py-0.5 rounded bg-sky-50 text-sky-700 border border-sky-200">
+                                  <span className="text-[10px] font-sans font-semibold px-2 py-0.5 rounded bg-sky-50 text-sky-700 border border-sky-200 whitespace-nowrap">
                                     You
                                   </span>
                                 )}
                                 {u.is_superuser && (
-                                  <span className="text-[10px] font-sans font-semibold px-2 py-0.5 rounded bg-purple-50 text-purple-700 border border-purple-200">
+                                  <span className="text-[10px] font-sans font-semibold px-2 py-0.5 rounded bg-purple-50 text-purple-700 border border-purple-200 whitespace-nowrap">
                                     Super Admin
                                   </span>
                                 )}
@@ -668,7 +669,7 @@ export const UserManagementPage: React.FC = () => {
 
                         {/* Security Role Badge */}
                         <td className="py-3.5 px-4">
-                          <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-bold border ${getRoleBadgeStyle(primaryRole?.role_type)}`}>
+                          <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-bold border whitespace-nowrap ${getRoleBadgeStyle(primaryRole?.role_type)}`}>
                             <Shield className="w-3 h-3" />
                             {primaryRole?.name || 'No Assigned Role'}
                           </span>
@@ -965,7 +966,7 @@ export const UserManagementPage: React.FC = () => {
                     <label className="block text-[11px] uppercase font-bold text-gray-600 dark:text-charcoal-300 mb-1">
                       Primary Security Role *
                     </label>
-                    <select
+                    <ThemedNativeSelect
                       value={createForm.role_type}
                       onChange={e => setCreateForm(prev => ({ ...prev, role_type: e.target.value }))}
                       className={`w-full px-3 py-2 rounded-lg border focus:ring-1 focus:ring-industrial-orange focus:outline-none ${
@@ -977,14 +978,14 @@ export const UserManagementPage: React.FC = () => {
                           {r.name}
                         </option>
                       ))}
-                    </select>
+                    </ThemedNativeSelect>
                   </div>
 
                   <div>
                     <label className="block text-[11px] uppercase font-bold text-gray-600 dark:text-charcoal-300 mb-1">
                       Operating Facility *
                     </label>
-                    <select
+                    <ThemedNativeSelect
                       value={createForm.facility_id}
                       onChange={e => setCreateForm(prev => ({ ...prev, facility_id: e.target.value }))}
                       className={`w-full px-3 py-2 rounded-lg border focus:ring-1 focus:ring-industrial-orange focus:outline-none ${
@@ -998,7 +999,7 @@ export const UserManagementPage: React.FC = () => {
                           </option>
                         ))
                       )}
-                    </select>
+                    </ThemedNativeSelect>
                   </div>
                 </div>
 
@@ -1371,7 +1372,7 @@ export const UserManagementPage: React.FC = () => {
                     <label className="block text-[11px] uppercase font-bold text-gray-600 dark:text-charcoal-300 mb-1">
                       Role to Add *
                     </label>
-                    <select
+                    <ThemedNativeSelect
                       value={newMembershipRole}
                       onChange={e => setNewMembershipRole(e.target.value)}
                       className={`w-full px-3 py-2 rounded-lg border focus:ring-1 focus:ring-industrial-orange focus:outline-none ${
@@ -1383,14 +1384,14 @@ export const UserManagementPage: React.FC = () => {
                           {r.name}
                         </option>
                       ))}
-                    </select>
+                    </ThemedNativeSelect>
                   </div>
 
                   <div>
                     <label className="block text-[11px] uppercase font-bold text-gray-600 dark:text-charcoal-300 mb-1">
                       Target Facility *
                     </label>
-                    <select
+                    <ThemedNativeSelect
                       value={newMembershipFacility}
                       onChange={e => setNewMembershipFacility(e.target.value)}
                       className={`w-full px-3 py-2 rounded-lg border focus:ring-1 focus:ring-industrial-orange focus:outline-none ${
@@ -1404,7 +1405,7 @@ export const UserManagementPage: React.FC = () => {
                           </option>
                         ))
                       )}
-                    </select>
+                    </ThemedNativeSelect>
                   </div>
                 </div>
 

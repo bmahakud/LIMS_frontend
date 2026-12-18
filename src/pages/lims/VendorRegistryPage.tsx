@@ -16,10 +16,13 @@ import {
   User,
   AlertTriangle,
   XCircle,
+  KeyRound,
 } from 'lucide-react';
 import { apiClient, ApiError } from '../../api/client';
 import { LIMSLayout } from './LIMSLayout';
 import { TablePagination } from '../../components/common/TablePagination';
+import { showNextStep } from '../../components/common/Toast';
+import { useAuth } from '../../context/AuthContext';
 
 export const VendorRegistryPage: React.FC = () => {
   const [vendors, setVendors] = useState<any[]>([]);
@@ -33,6 +36,18 @@ export const VendorRegistryPage: React.FC = () => {
   const [showRegisterModal, setShowRegisterModal] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
+  const { user } = useAuth();
+  // Global practice: only senior staff may reset a supplier's credentials.
+  const canResetPassword =
+    !!(user as any)?.is_superuser ||
+    !!user?.memberships?.some((m) => m.is_active && ['SUPER_ADMIN', 'FACILITY_MANAGER'].includes(m.role.role_type));
+  const [passwordVendor, setPasswordVendor] = useState<any>(null);
+  const [emailReady, setEmailReady] = useState<boolean | null>(null);
+  const [blockNow, setBlockNow] = useState(false);
+  const [resetLink, setResetLink] = useState('');
+  const [linkCopied, setLinkCopied] = useState(false);
+  const [passwordError, setPasswordError] = useState<string | null>(null);
+  const [isSavingPassword, setIsSavingPassword] = useState(false);
 
   const [newVendor, setNewVendor] = useState({
     organization_name: '',
@@ -83,6 +98,11 @@ export const VendorRegistryPage: React.FC = () => {
       });
       setShowRegisterModal(false);
       await fetchVendors();
+      showNextStep({
+        title: 'Vendor registered',
+        message: `${newVendor.organization_name.trim()} has been added to the vendor list.`,
+        next: 'Approve the vendor in the list so it can log in and create batches.',
+      });
     } catch (err: any) {
       alert(err instanceof ApiError ? err.message : 'Failed to register vendor.');
     } finally {
@@ -97,10 +117,68 @@ export const VendorRegistryPage: React.FC = () => {
         method: 'POST',
       });
       await fetchVendors();
+      showNextStep({
+        title: 'Vendor approved',
+        message: 'The vendor can now log in to the vendor portal and create production batches for dispatch.',
+        next: 'Set up the project and material grades this vendor supplies.',
+        nextLabel: 'Go to Projects & Material Grades',
+        nextPath: '/lims/projects',
+      });
     } catch (err: any) {
       alert(err instanceof ApiError ? err.message : 'Failed to approve vendor.');
     } finally {
       setActionLoadingId(null);
+    }
+  };
+
+  const openPasswordLink = async (v: any) => {
+    setPasswordVendor(v);
+    setPasswordError(null);
+    setBlockNow(false);
+    setResetLink('');
+    setLinkCopied(false);
+    setEmailReady(null);
+    try {
+      const res = await apiClient.request<any>('/api/v1/projects/vendors/email-status/');
+      setEmailReady(!!res.email_ready);
+    } catch {
+      setEmailReady(false);
+    }
+  };
+
+  const sendPasswordLink = async (delivery: 'email' | 'copy') => {
+    if (!passwordVendor) return;
+    setIsSavingPassword(true);
+    setPasswordError(null);
+    try {
+      const res = await apiClient.request<any>(`/api/v1/projects/vendors/${passwordVendor.id}/send-reset-link/`, {
+        method: 'POST',
+        body: JSON.stringify({ delivery, block_now: blockNow }),
+      });
+      if (delivery === 'copy') {
+        setResetLink(res.link);
+      } else {
+        setPasswordVendor(null);
+        showNextStep({
+          title: 'Password link sent',
+          message: `An email was sent to ${res.email}. The vendor opens the link and chooses their own password. The link works once, for 24 hours.`,
+          next: 'Nothing more to do. If the email does not arrive, ask the vendor to check the spam folder or send a new link.',
+        });
+      }
+    } catch (err) {
+      setPasswordError(err instanceof ApiError ? err.message : 'Could not create the password link.');
+    } finally {
+      setIsSavingPassword(false);
+      fetchVendors();
+    }
+  };
+
+  const copyResetLink = async () => {
+    try {
+      await navigator.clipboard.writeText(resetLink);
+      setLinkCopied(true);
+    } catch {
+      setPasswordError('Could not copy automatically. Select the link and copy it yourself.');
     }
   };
 
@@ -303,10 +381,32 @@ export const VendorRegistryPage: React.FC = () => {
                       </td>
                       <td className="py-3.5 px-5 text-right">
                         {v.status === 'APPROVED' ? (
-                          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-500/20 dark:text-emerald-300 dark:border-emerald-500/30">
-                            <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
-                            <span>Qualified Supplier</span>
-                          </span>
+                          <div className="inline-flex flex-col items-end gap-1.5">
+                            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-500/20 dark:text-emerald-300 dark:border-emerald-500/30">
+                              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+                              <span>Qualified Supplier</span>
+                            </span>
+                            {v.portal_password_must_change && (
+                              <span className="text-[11px] text-amber-700" title="The vendor signs in with the temporary password and must then choose their own.">
+                                Temporary password: vendor must change it
+                              </span>
+                            )}
+                            {canResetPassword ? (
+                            <button
+                              type="button"
+                              onClick={() => openPasswordLink(v)}
+                              className={`inline-flex items-center gap-1 text-[11px] font-semibold hover:underline cursor-pointer ${v.has_portal_password ? 'text-slate-600' : 'text-[#D75D36]'}`}
+                              title={v.has_portal_password ? 'Send the vendor a link to choose a new password.' : 'This vendor cannot sign in until they choose a password.'}
+                            >
+                              <KeyRound className="w-3 h-3" />
+                              <span>{v.has_portal_password ? 'Send password reset link' : 'Send password link (not set)'}</span>
+                            </button>
+                            ) : !v.has_portal_password ? (
+                              <span className="text-[11px] text-slate-500" title="Only a Super Admin or Facility Manager can set vendor portal passwords.">
+                                Portal password not set
+                              </span>
+                            ) : null}
+                          </div>
                         ) : (
                           <div className="inline-flex items-center gap-2">
                             <button
@@ -463,6 +563,92 @@ export const VendorRegistryPage: React.FC = () => {
                   </button>
                 </div>
               </form>
+            </div>
+          </div>
+        )}
+
+        {passwordVendor && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+            <div role="dialog" aria-modal="true" aria-labelledby="password-link-title" className="w-full max-w-md bg-white dark:bg-[#1E293B] rounded-2xl shadow-xl border border-slate-200 dark:border-slate-700 p-6 space-y-4">
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <h3 id="password-link-title" className="text-base font-bold text-slate-900 dark:text-white">
+                    {resetLink ? 'Send This Link to the Vendor' : 'Vendor Password Link'}
+                  </h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                    {passwordVendor.name} ({passwordVendor.vendor_code})
+                  </p>
+                </div>
+                <button type="button" onClick={() => setPasswordVendor(null)} className="text-slate-400 hover:text-slate-700" title="Close">
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+              {passwordError && (
+                <div role="alert" className="p-3 rounded-lg bg-rose-50 border border-rose-200 text-xs text-rose-700">{passwordError}</div>
+              )}
+              {resetLink ? (
+                <>
+                  <p className="text-xs text-slate-600 dark:text-slate-300">
+                    Send it only to the registered contact
+                    {passwordVendor.contact_email ? <>: <strong>{passwordVendor.contact_email}</strong></> : ''}. It works once, for 24 hours.
+                  </p>
+                  <textarea
+                    readOnly
+                    rows={4}
+                    value={resetLink}
+                    onFocus={(e) => e.target.select()}
+                    aria-label="Password link"
+                    className="w-full p-3 rounded-lg bg-slate-50 dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-[11px] font-mono text-slate-700 dark:text-slate-200 break-all resize-none"
+                  />
+                  <div className="flex justify-end gap-2">
+                    <button type="button" onClick={() => setPasswordVendor(null)} className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700">
+                      Close
+                    </button>
+                    <button type="button" onClick={copyResetLink} className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#D75D36] hover:bg-[#BE4D29] text-white text-xs font-bold">
+                      <span>{linkCopied ? 'Copied' : 'Copy Link'}</span>
+                    </button>
+                  </div>
+                </>
+              ) : (
+                <>
+                  <p className="text-xs text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-slate-900/40 border border-slate-200 dark:border-slate-700 rounded-lg p-3">
+                    The vendor opens a one-time link and chooses their own password. You never see it. This is recorded in the audit trail.
+                  </p>
+                  <p className="text-xs text-slate-600 dark:text-slate-300">
+                    Registered email: <strong>{passwordVendor.contact_email || 'none'}</strong>
+                  </p>
+                  {emailReady === false && (
+                    <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg p-3">
+                      Automatic email is not set up yet. Create the link and send it to the vendor from your own work email.
+                    </p>
+                  )}
+                  {passwordVendor.has_portal_password && (
+                    <label className="flex items-start gap-2 text-xs text-slate-600 dark:text-slate-300 cursor-pointer">
+                      <input type="checkbox" checked={blockNow} onChange={(e) => setBlockNow(e.target.checked)} className="mt-0.5 accent-[#D75D36]" />
+                      <span>Block the current password now. Use this if someone else may know it.</span>
+                    </label>
+                  )}
+                  <div className="flex justify-end gap-2">
+                    <button type="button" onClick={() => setPasswordVendor(null)} className="px-4 py-2 rounded-xl text-xs font-bold text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700">
+                      Cancel
+                    </button>
+                    {emailReady && passwordVendor.contact_email && (
+                      <button type="button" disabled={isSavingPassword} onClick={() => sendPasswordLink('copy')} className="px-4 py-2 rounded-xl text-xs font-bold text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-600 disabled:opacity-50">
+                        Create Link to Copy
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      disabled={isSavingPassword || emailReady === null}
+                      onClick={() => sendPasswordLink(emailReady && passwordVendor.contact_email ? 'email' : 'copy')}
+                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#D75D36] hover:bg-[#BE4D29] text-white text-xs font-bold disabled:opacity-50"
+                    >
+                      {isSavingPassword ? <Loader2 className="w-4 h-4 animate-spin" /> : <KeyRound className="w-4 h-4" />}
+                      <span>{emailReady && passwordVendor.contact_email ? 'Email Link' : 'Create Link'}</span>
+                    </button>
+                  </div>
+                </>
+              )}
             </div>
           </div>
         )}
