@@ -21,6 +21,8 @@ import {
 } from '../../api/client';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
+import { ThemedNativeSelect } from '../../components/common/ThemedSelect';
+import { useToastMessage } from '../../components/common/Toast';
 
 export const UserEditPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -43,6 +45,8 @@ export const UserEditPage: React.FC = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
+  useToastMessage(errorMsg, 'error');
+  useToastMessage(successMsg, 'success');
 
   useEffect(() => {
     const fetchUser = async () => {
@@ -251,14 +255,14 @@ export const UserEditPage: React.FC = () => {
             <label className="block text-xs font-bold uppercase tracking-wider text-slate-700 dark:text-slate-300">
               Account Status
             </label>
-            <select
+            <ThemedNativeSelect
               value={form.is_active ? 'ACTIVE' : 'INACTIVE'}
               onChange={e => setForm({ ...form, is_active: e.target.value === 'ACTIVE' })}
               className="w-full h-11 px-3.5 bg-slate-50/70 dark:bg-slate-800/60 border border-slate-300 dark:border-slate-700 rounded-xl text-sm font-medium text-slate-900 dark:text-white focus:outline-none focus:bg-white dark:focus:bg-slate-800 focus:border-[#D75D36] focus:ring-4 focus:ring-[#D75D36]/10 transition-all cursor-pointer"
             >
               <option value="ACTIVE">Active (Can log in &amp; perform authorized testing)</option>
               <option value="INACTIVE">Deactivated (Access strictly revoked)</option>
-            </select>
+            </ThemedNativeSelect>
           </div>
 
           {/* Buttons */}

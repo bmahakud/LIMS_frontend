@@ -10,11 +10,15 @@ import {
   Calendar,
   Wrench,
   X,
+  ClipboardList,
 } from 'lucide-react';
 import { apiClient, ApiError } from '../../api/client';
 import { useAuth } from '../../context/AuthContext';
 import { LIMSLayout } from './LIMSLayout';
 import { TablePagination } from '../../components/common/TablePagination';
+import { useToastMessage } from '../../components/common/Toast';
+import { EquipmentTimersPanel } from '../../components/lims/EquipmentTimersPanel';
+import { MaintenanceLogModal } from '../../components/lims/MaintenanceLogModal';
 
 interface Instrument {
   id: number;
@@ -58,11 +62,15 @@ export const InstrumentCalibrationPage: React.FC = () => {
   const canManageCalibration = ['SUPER_ADMIN', 'LAB_MANAGER', 'FACILITY_MANAGER'].includes(
     activeRoleType
   );
+  const canAddMaintenance = canManageCalibration || activeRoleType === 'LAB_TECHNICIAN';
+  const [maintenanceInst, setMaintenanceInst] = useState<Instrument | null>(null);
 
   const [instruments, setInstruments] = useState<Instrument[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [errorMsg, setErrorMsg] = useState('');
   const [successNotice, setSuccessNotice] = useState('');
+  useToastMessage(errorMsg, 'error');
+  useToastMessage(successNotice, 'success');
   const [searchTerm, setSearchTerm] = useState('');
   const [statusFilter, setStatusFilter] = useState<'ALL' | ReadinessStatus>('ALL');
   const [currentPage, setCurrentPage] = useState(1);
@@ -336,9 +344,7 @@ export const InstrumentCalibrationPage: React.FC = () => {
                       <th className="py-3.5 px-5">Interface / Limits</th>
                       <th className="py-3.5 px-5">Next Calibration Due</th>
                       <th className="py-3.5 px-5">Readiness Status</th>
-                      {canManageCalibration && (
-                        <th className="py-3.5 px-5 text-right">Actions</th>
-                      )}
+                      <th className="py-3.5 px-5 text-right">Actions</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100 text-sm">
@@ -383,23 +389,32 @@ export const InstrumentCalibrationPage: React.FC = () => {
                             </div>
                           </td>
                           <td className="py-4 px-5">
-                            <div className="inline-flex items-center gap-1.5 text-slate-700 font-medium">
+                            <div className="inline-flex items-center gap-1.5 text-slate-700 font-medium whitespace-nowrap">
                               <Calendar className="w-3.5 h-3.5 text-slate-400" />
                               {inst.next_calibration_due || 'Not Scheduled'}
                             </div>
                           </td>
                           <td className="py-4 px-5">{renderStatusBadge(status)}</td>
-                          {canManageCalibration && (
-                            <td className="py-4 px-5 text-right">
+                          <td className="py-4 px-5 text-right">
+                            <div className="inline-flex flex-col items-end gap-1.5">
+                              {canManageCalibration && (
+                                <button
+                                  onClick={() => openEditModal(inst)}
+                                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 transition-colors whitespace-nowrap"
+                                >
+                                  <Wrench className="w-3.5 h-3.5" />
+                                  Update Calibration
+                                </button>
+                              )}
                               <button
-                                onClick={() => openEditModal(inst)}
-                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-100 hover:bg-slate-200 text-slate-800 transition-colors"
+                                onClick={() => setMaintenanceInst(inst)}
+                                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-700 hover:bg-slate-100 transition-colors whitespace-nowrap"
                               >
-                                <Wrench className="w-3.5 h-3.5" />
-                                Update Calibration
+                                <ClipboardList className="w-3.5 h-3.5" />
+                                Maintenance
                               </button>
-                            </td>
-                          )}
+                            </div>
+                          </td>
                         </tr>
                       );
                     })}
@@ -415,7 +430,16 @@ export const InstrumentCalibrationPage: React.FC = () => {
             </>
           )}
         </div>
+        <EquipmentTimersPanel />
       </div>
+
+      {maintenanceInst && (
+        <MaintenanceLogModal
+          instrument={maintenanceInst}
+          canAdd={canAddMaintenance}
+          onClose={() => setMaintenanceInst(null)}
+        />
+      )}
 
       {/* Update Calibration Modal */}
       {editingInst && (

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { SectionHeader } from '../../components/common/SectionHeader';
 import { MapPin, Mail, Phone, ShieldCheck, CheckCircle2, Send, Package, Loader2, AlertCircle } from 'lucide-react';
 import { apiClient, ApiError } from '../../api/client';
+import { ThemedNativeSelect } from '../../components/common/ThemedSelect';
 
 export const ContactPage: React.FC = () => {
   const [formData, setFormData] = useState({
@@ -268,7 +269,7 @@ export const ContactPage: React.FC = () => {
                         <label className="block text-xs font-mono font-bold text-charcoal-900 uppercase tracking-wider mb-2">
                           Testing Scope Requirement
                         </label>
-                        <select
+                        <ThemedNativeSelect
                           value={formData.testRequirement}
                           onChange={(e) => setFormData({ ...formData, testRequirement: e.target.value })}
                           className="w-full px-4 py-3 bg-industrial-lightGray/50 border border-industrial-border text-xs font-mono text-charcoal focus:bg-white focus:border-industrial-orange focus:outline-none transition-colors"
@@ -278,14 +279,14 @@ export const ContactPage: React.FC = () => {
                           <option>Thermal Suite (RUL / Creep in Compression / PLC)</option>
                           <option>Chemical Assay (WD-XRF Oxide Breakdown)</option>
                           <option>Post-Mortem Lining Analysis & Investigation</option>
-                        </select>
+                        </ThemedNativeSelect>
                       </div>
 
                       <div>
                         <label className="block text-xs font-mono font-bold text-charcoal-900 uppercase tracking-wider mb-2">
                           Material Type
                         </label>
-                        <select
+                        <ThemedNativeSelect
                           value={formData.sampleType}
                           onChange={(e) => setFormData({ ...formData, sampleType: e.target.value })}
                           className="w-full px-4 py-3 bg-industrial-lightGray/50 border border-industrial-border text-xs font-mono text-charcoal focus:bg-white focus:border-industrial-orange focus:outline-none transition-colors"
@@ -295,7 +296,7 @@ export const ContactPage: React.FC = () => {
                           <option>Unshaped Monolithics & Castables</option>
                           <option>Carbon / Microporous Hot Metal Blocks</option>
                           <option>Silica / Andalusite Stove Checkers</option>
-                        </select>
+                        </ThemedNativeSelect>
                       </div>
                     </div>
 

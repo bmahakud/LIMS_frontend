@@ -11,8 +11,11 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 import { apiClient, ApiError } from '../../api/client';
+import { fetchAllPages } from '../../api/fetchAllPages';
 import { LIMSLayout } from './LIMSLayout';
 import { TablePagination } from '../../components/common/TablePagination';
+import { ThemedNativeSelect } from '../../components/common/ThemedSelect';
+import { useToastMessage } from '../../components/common/Toast';
 
 export const SampleRegistryPage: React.FC = () => {
   const navigate = useNavigate();
@@ -22,6 +25,7 @@ export const SampleRegistryPage: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState(searchParams.get('lookup') || '');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [lookupError, setLookupError] = useState('');
+  useToastMessage(lookupError, 'error');
   const [currentPage, setCurrentPage] = useState(1);
   const PAGE_SIZE = 10;
 
@@ -32,8 +36,8 @@ export const SampleRegistryPage: React.FC = () => {
   const fetchSamples = async () => {
     setIsLoading(true);
     try {
-      const data = await apiClient.request<any>('/api/v1/samples/samples/');
-      setSamples(data.results || data || []);
+      const data = await fetchAllPages('/api/v1/samples/samples/');
+      setSamples(data || []);
     } catch {
       setSamples([]);
     } finally {
@@ -158,8 +162,8 @@ export const SampleRegistryPage: React.FC = () => {
             </div>
 
             <div className="md:col-span-3 relative">
-              <Filter className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-              <select
+              <Filter className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none z-10" />
+              <ThemedNativeSelect
                 value={statusFilter}
                 onChange={(e) => {
                   setStatusFilter(e.target.value);
@@ -175,7 +179,7 @@ export const SampleRegistryPage: React.FC = () => {
                 <option value="QA_REVIEW">QA Review</option>
                 <option value="HELD_DAMAGED">Held (Damaged)</option>
                 <option value="REPORT_ISSUED">Report Issued</option>
-              </select>
+              </ThemedNativeSelect>
             </div>
 
             <div className="md:col-span-2">
@@ -237,9 +241,18 @@ export const SampleRegistryPage: React.FC = () => {
                       <td className="py-4 px-5 whitespace-nowrap">
                         <div className="flex items-center gap-1.5">
                           <span className="text-[10px] text-slate-400 font-sans font-bold">CRC:</span>
-                          <span className="inline-block px-2 py-0.5 rounded bg-[#FFF4F0] border border-[#FBD8CC] text-[#B84522] font-mono text-xs font-semibold">
-                            {sample.crc_code || '—'}
-                          </span>
+                          {sample.crc_code ? (
+                            <span className="inline-block px-2 py-0.5 rounded bg-[#FFF4F0] border border-[#FBD8CC] text-[#B84522] font-mono text-xs font-semibold">
+                              {sample.crc_code}
+                            </span>
+                          ) : (
+                            <span
+                              className="inline-block px-2 py-0.5 rounded bg-slate-50 border border-slate-200 text-slate-500 text-xs font-medium"
+                              title={['REGISTERED', 'DISPATCHED'].includes(sample.status) ? 'The CRC code is assigned when the sample is received at intake.' : 'This sample was received before CRC codes were assigned at intake.'}
+                            >
+                              {['REGISTERED', 'DISPATCHED'].includes(sample.status) ? 'Assigned at intake' : 'Not assigned'}
+                            </span>
+                          )}
                         </div>
                         <div className="text-xs text-slate-500 mt-1 font-mono flex items-center gap-1">
                           <span className="text-[10px] text-slate-400 font-sans">Pallet:</span>
@@ -247,7 +260,7 @@ export const SampleRegistryPage: React.FC = () => {
                         </div>
                       </td>
                       <td className="py-4 px-5">
-                        <div className="text-sm font-semibold text-slate-900">{sample.material_name}</div>
+                        <div className="text-sm font-semibold text-slate-900 whitespace-nowrap">{sample.material_name}</div>
                         <div className="text-xs text-slate-500 mt-0.5 flex items-center gap-1">
                           <span className="text-[10px] text-slate-400 font-sans">Batch (Lot):</span>
                           <span className="font-mono text-slate-700">{sample.lot_number}</span>

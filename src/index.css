@@ -64,3 +64,9 @@
 ::-webkit-scrollbar-thumb:hover {
   background: #D75D36;
 }
+
+/* Layout consistency: keep short labels, status pills and reference codes on one line
+   instead of breaking them across lines inside table cells. */
+span.rounded-full { white-space: nowrap; }
+td .font-mono, td.font-mono { white-space: nowrap; }
+th { vertical-align: middle; }

@@ -19,9 +19,8 @@ export const InstrumentFeedPanel: React.FC<InstrumentFeedPanelProps> = ({
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   // XRF state
-  const [xrfText, setXrfText] = useState(
-    'SiO2: 96.20\nAl2O3: 0.45\nFe2O3: 0.82\nTiO2: 0.08\nCaO: 1.85\nMgO: 0.12\nK2O: 0.09\nNa2O: 0.06'
-  );
+  // Starts empty: an example in the box could be ingested by mistake as real results.
+  const [xrfText, setXrfText] = useState('');
 
   // Digital Balance state
   const [dryMass, setDryMass] = useState('');
@@ -34,7 +33,7 @@ export const InstrumentFeedPanel: React.FC<InstrumentFeedPanelProps> = ({
   const [areaMm2, setAreaMm2] = useState('2500');
 
   // Thermal Conductivity state
-  const [tcText, setTcText] = useState('400: 1.420\n800: 1.610\n1000: 1.750');
+  const [tcText, setTcText] = useState('');
 
   // RUL / Creep state
   const [rulT05, setRulT05] = useState('');
@@ -410,6 +409,7 @@ export const InstrumentFeedPanel: React.FC<InstrumentFeedPanelProps> = ({
           <textarea
             rows={4}
             value={xrfText}
+            placeholder={'Paste the XRF export or click Upload XRF File, e.g.\nAl2O3: 71.5\nSiO2: 23.8\nFe2O3: 1.6'}
             onChange={(e) => setXrfText(e.target.value)}
             className="w-full p-3 rounded-lg border border-slate-300 font-mono text-xs text-slate-800 focus:outline-none focus:border-[#D75D36]"
           />
@@ -548,6 +548,7 @@ export const InstrumentFeedPanel: React.FC<InstrumentFeedPanelProps> = ({
           <textarea
             rows={4}
             value={tcText}
+            placeholder={'Temperature °C : conductivity W/mK, one per line, e.g.\n400: 1.420\n800: 1.610'}
             onChange={(e) => setTcText(e.target.value)}
             className="w-full p-3 rounded-lg border border-slate-300 font-mono text-xs text-slate-800 focus:outline-none focus:border-[#D75D36]"
           />

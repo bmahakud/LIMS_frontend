@@ -3,6 +3,7 @@ import { FlaskConical, Search, Loader2, CheckCircle2, Shield, Filter, ChevronDow
 import { apiClient } from '../../api/client';
 import { LIMSLayout } from './LIMSLayout';
 import { TablePagination } from '../../components/common/TablePagination';
+import { ThemedNativeSelect } from '../../components/common/ThemedSelect';
 
 export const TestChecklistPage: React.FC = () => {
   const [tests, setTests] = useState<any[]>([]);
@@ -71,10 +72,10 @@ export const TestChecklistPage: React.FC = () => {
             </div>
 
             <div className="md:col-span-4 relative">
-              <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400">
+              <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-slate-400 z-10">
                 <Filter className="w-4 h-4" />
               </div>
-              <select
+              <ThemedNativeSelect
                 value={selectedDiscipline}
                 onChange={(e) => {
                   setSelectedDiscipline(e.target.value);
@@ -86,10 +87,7 @@ export const TestChecklistPage: React.FC = () => {
                 <option value="PHYSICAL">Physical Tests</option>
                 <option value="THERMOMECHANICAL">Thermo-Mechanical</option>
                 <option value="CHEMICAL">Chemical & Mineralogy</option>
-              </select>
-              <div className="absolute inset-y-0 right-0 pr-3.5 flex items-center pointer-events-none text-slate-400">
-                <ChevronDown className="w-4 h-4" />
-              </div>
+              </ThemedNativeSelect>
             </div>
           </div>
         </div>

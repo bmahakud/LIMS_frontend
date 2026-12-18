@@ -2,8 +2,11 @@ import React, { useState, useEffect } from 'react';
 import { useSearchParams, useNavigate, Link } from 'react-router-dom';
 import { FileCheck2, AlertTriangle, CheckCircle2, Loader2, ArrowLeft, ShieldCheck, Package } from 'lucide-react';
 import { apiClient, ApiError } from '../../api/client';
+import { fetchAllPages } from '../../api/fetchAllPages';
 import { LIMSLayout } from './LIMSLayout';
 import { TablePagination } from '../../components/common/TablePagination';
+import { ThemedNativeSelect } from '../../components/common/ThemedSelect';
+import { useToastMessage, showNextStep } from '../../components/common/Toast';
 
 export const SampleReceiptPage: React.FC = () => {
   const [searchParams] = useSearchParams();
@@ -18,6 +21,8 @@ export const SampleReceiptPage: React.FC = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
   const [successMessage, setSuccessMessage] = useState('');
+  useToastMessage(errorMessage, 'error');
+  useToastMessage(successMessage, 'success');
 
   const [packagingCondition, setPackagingCondition] = useState('INTACT');
   const [moistureBarrierIntact, setMoistureBarrierIntact] = useState(true);
@@ -31,8 +36,8 @@ export const SampleReceiptPage: React.FC = () => {
   const fetchEligibleSamples = async () => {
     setIsLoading(true);
     try {
-      const data = await apiClient.request<any>('/api/v1/samples/samples/');
-      const list = data.results || data || [];
+      const data = await fetchAllPages('/api/v1/samples/samples/');
+      const list = data || [];
       const eligible = list.filter((s: any) => s.status === 'REGISTERED' || s.status === 'DISPATCHED' || s.id === preselectedSampleId);
       const inspected = list.filter((s: any) => s.status !== 'REGISTERED' && s.status !== 'DISPATCHED');
       setSamples(eligible);
@@ -71,6 +76,12 @@ export const SampleReceiptPage: React.FC = () => {
       setSuccessMessage(`Receipt confirmed for ${updated.sample_code}. Status transitioned to RECEIVED.`);
       setTimeout(() => {
         navigate(`/lims/samples/${selectedSampleId}`);
+        showNextStep({
+          title: 'Sample received',
+          message: `Receipt confirmed for ${updated.sample_code}. Its status is now RECEIVED.`,
+          next: 'On this sample page, click Configure Tests to choose the tests, then Cut Specimens.',
+          nextLabel: 'OK',
+        });
       }, 1200);
     } catch (err) {
       if (err instanceof ApiError) {
@@ -85,7 +96,7 @@ export const SampleReceiptPage: React.FC = () => {
 
   return (
     <LIMSLayout>
-      <div className="max-w-4xl mx-auto space-y-6">
+      <div className="max-w-6xl mx-auto space-y-6">
         <nav aria-label="Breadcrumb" className="flex items-center gap-2 font-mono text-xs text-slate-500 dark:text-slate-400">
           <Link to="/lims/samples" className="hover:text-industrial-orange transition-colors flex items-center gap-1.5">
             <ArrowLeft className="w-3.5 h-3.5" />
@@ -159,7 +170,7 @@ export const SampleReceiptPage: React.FC = () => {
                 <p className="text-[11px] text-slate-500 mb-2">
                   Select the physical brick pallet delivered to the laboratory receiving dock:
                 </p>
-                <select
+                <ThemedNativeSelect
                   value={selectedSampleId}
                   onChange={(e) => setSelectedSampleId(e.target.value)}
                   className="w-full h-11 bg-slate-50 border border-slate-200 rounded-xl px-3.5 text-xs sm:text-sm text-slate-900 font-medium focus:ring-2 focus:ring-orange-500/40 focus:border-[#D75D36] cursor-pointer"
@@ -169,7 +180,7 @@ export const SampleReceiptPage: React.FC = () => {
                       {s.sample_code} — Batch Lot #{s.lot_number} ({s.material_name})
                     </option>
                   ))}
-                </select>
+                </ThemedNativeSelect>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
@@ -177,14 +188,14 @@ export const SampleReceiptPage: React.FC = () => {
                   <label className="block text-slate-700 font-bold uppercase tracking-wide mb-1 text-xs">
                     Packaging Condition *
                   </label>
-                  <select
+                  <ThemedNativeSelect
                     value={packagingCondition}
                     onChange={(e) => setPackagingCondition(e.target.value)}
                     className="w-full h-11 bg-slate-50 border border-slate-200 rounded-xl px-3 text-xs sm:text-sm text-slate-900 font-medium focus:ring-2 focus:ring-orange-500/40 focus:border-[#D75D36] cursor-pointer"
                   >
                     <option value="INTACT">Intact / Undamaged</option>
                     <option value="DAMAGED_CRUSHED">Damaged in Transit (Broken / Crushed)</option>
-                  </select>
+                  </ThemedNativeSelect>
                   <p className="text-[10px] text-slate-500 mt-1">Verifies wooden pallet &amp; brick corners are uncrushed</p>
                 </div>
 
@@ -299,7 +310,7 @@ export const SampleReceiptPage: React.FC = () => {
                       <td className="py-3.5 px-4 font-mono text-xs font-semibold text-[#B84522]">
                         {s.sample_code} {s.crc_code ? `(${s.crc_code})` : ''}
                       </td>
-                      <td className="py-3.5 px-4 font-semibold text-slate-800 text-xs">{s.material_name}</td>
+                      <td className="py-3.5 px-4 font-semibold text-slate-800 text-xs whitespace-nowrap">{s.material_name}</td>
                       <td className="py-3.5 px-4 font-mono text-xs text-slate-600">
                         {s.lot_number?.toString().toLowerCase().startsWith('lot') ? s.lot_number : `Lot #${s.lot_number}`}
                       </td>
@@ -311,7 +322,7 @@ export const SampleReceiptPage: React.FC = () => {
                       </td>
                       <td className="py-3.5 px-4">
                         <span className="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200">
-                          {s.status}
+                          {String(s.status || '').replace(/_/g, ' ')}
                         </span>
                       </td>
                       <td className="py-3.5 px-4 text-right">

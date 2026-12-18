@@ -1,9 +1,12 @@
 import React, { useState, useEffect } from 'react';
 import { ListTodo, Plus, Loader2, CheckCircle2, Sparkles, UserCheck } from 'lucide-react';
 import { apiClient, ApiError } from '../../api/client';
+import { fetchAllPages } from '../../api/fetchAllPages';
 import { useAuth } from '../../context/AuthContext';
 import { LIMSLayout } from './LIMSLayout';
+import { ThemedSelect } from '../../components/common/ThemedSelect';
 import { TablePagination } from '../../components/common/TablePagination';
+import { useToastMessage, showNextStep } from '../../components/common/Toast';
 
 export const WorkOrdersPage: React.FC = () => {
   const { user, activeMembership } = useAuth();
@@ -18,11 +21,13 @@ export const WorkOrdersPage: React.FC = () => {
   const [selectedLabFilter, setSelectedLabFilter] = useState('ALL');
   const [myTasksOnly, setMyTasksOnly] = useState(false);
   const [routeNotice, setRouteNotice] = useState('');
+  useToastMessage(routeNotice, 'success');
   const [autoSampleId, setAutoSampleId] = useState('');
   const [currentPage, setCurrentPage] = useState(1);
 
   const [newOrder, setNewOrder] = useState({
     order_number: '',
+    sample: '',
     laboratory: '',
     assigned_technician: '',
     priority: 'ROUTINE',
@@ -40,12 +45,12 @@ export const WorkOrdersPage: React.FC = () => {
         apiClient.request<any>('/api/v1/work-orders/orders/'),
         apiClient.request<any>('/api/v1/laboratory/labs/'),
         apiClient.request<any>('/api/v1/work-orders/orders/technicians/').catch(() => []),
-        apiClient.request<any>('/api/v1/samples/samples/').catch(() => []),
+        fetchAllPages('/api/v1/samples/samples/').catch(() => []),
       ]);
       const orders = woData.results || woData || [];
       const labs = labsData.results || labsData || [];
       const techs = techData.results || techData || [];
-      const smpList = (sampleData.results || sampleData || []).filter(
+      const smpList = ((sampleData as any[]) || []).filter(
         (s: any) => s.specimens && s.specimens.length > 0
       );
       setWorkOrders(orders);
@@ -71,6 +76,7 @@ export const WorkOrdersPage: React.FC = () => {
     try {
       const payload: any = {
         order_number: newOrder.order_number,
+        sample: newOrder.sample,
         laboratory: newOrder.laboratory,
         priority: newOrder.priority,
         target_completion_date: newOrder.target_completion_date,
@@ -86,6 +92,13 @@ export const WorkOrdersPage: React.FC = () => {
       setRouteNotice(`Work Order ${newOrder.order_number} scheduled & department technician notified.`);
       setTimeout(() => setRouteNotice(''), 5000);
       await fetchWorkOrders();
+      showNextStep({
+        title: 'Work order created',
+        message: `Work Order ${newOrder.order_number} has been scheduled and the lab technician notified.`,
+        next: 'The technician starts a run for each job and enters the results.',
+        nextLabel: 'Go to Results & Calculations',
+        nextPath: '/lims/results',
+      });
     } catch (err) {
       if (err instanceof ApiError) {
         alert(err.message);
@@ -110,6 +123,13 @@ export const WorkOrdersPage: React.FC = () => {
       setRouteNotice(res.message || 'Sample auto-routed to respective lab departments.');
       setTimeout(() => setRouteNotice(''), 6000);
       await fetchWorkOrders();
+      showNextStep({
+        title: 'Sample routed to the labs',
+        message: res.message || 'Work orders were created for each lab and the technicians notified.',
+        next: 'Each lab starts a run for its jobs and enters the results.',
+        nextLabel: 'Go to Results & Calculations',
+        nextPath: '/lims/results',
+      });
     } catch (err) {
       alert(err instanceof ApiError ? err.message : 'Failed to auto-route sample.');
     } finally {
@@ -219,22 +239,18 @@ export const WorkOrdersPage: React.FC = () => {
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                     Select Prepared Sample *
                   </label>
-                  <select
+                  <ThemedSelect
                     value={autoSampleId}
-                    onChange={(e) => setAutoSampleId(e.target.value)}
+                    onChange={setAutoSampleId}
                     required
-                    className="w-full h-10 bg-white dark:bg-[#0F172A] border border-slate-300 dark:border-slate-700 rounded-lg px-3 text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:border-[#D75D36]"
-                  >
-                    {samples.length === 0 ? (
-                      <option value="">No samples with cut specimens available</option>
-                    ) : (
-                      samples.map((s) => (
-                        <option key={s.id} value={s.id}>
-                          {s.sample_code} — {s.material_name} ({s.specimens?.length || 0} specimens)
-                        </option>
-                      ))
-                    )}
-                  </select>
+                    placeholder="Select a prepared sample"
+                    emptyText="No samples with cut specimens available"
+                    options={samples.map((s) => ({
+                      value: s.id,
+                      label: `${s.sample_code} — ${s.material_name}`,
+                      hint: `(${s.specimens?.length || 0} specimens)`,
+                    }))}
+                  />
                 </div>
                 <div className="flex justify-end gap-2.5 pt-2 border-t border-slate-100 dark:border-slate-800">
                   <button
@@ -271,6 +287,25 @@ export const WorkOrdersPage: React.FC = () => {
               <form onSubmit={handleCreateOrder} className="space-y-4">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
+                    Select Prepared Sample *
+                  </label>
+                  <ThemedSelect
+                    value={newOrder.sample}
+                    onChange={(v) => setNewOrder({ ...newOrder, sample: v })}
+                    required
+                    placeholder="Select the sample to test"
+                    emptyText="No samples with cut specimens available"
+                    options={samples.map((s) => ({
+                      value: s.id,
+                      label: `${s.sample_code} — ${s.material_name}`,
+                      hint: `(${s.specimens?.length || 0} specimens)`,
+                    }))}
+                  />
+                  <p className="text-[11px] text-slate-500 mt-1">Only this sample&apos;s specimens are sent to the lab.</p>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                     Order Reference *
                   </label>
                   <input
@@ -288,18 +323,18 @@ export const WorkOrdersPage: React.FC = () => {
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                     Target Laboratory Facility *
                   </label>
-                  <select
+                  <ThemedSelect
                     value={newOrder.laboratory}
-                    onChange={(e) => setNewOrder({ ...newOrder, laboratory: e.target.value })}
+                    onChange={(v) => setNewOrder({ ...newOrder, laboratory: v })}
                     required
-                    className="w-full h-10 bg-white dark:bg-[#0F172A] border border-slate-300 dark:border-slate-700 rounded-lg px-3 text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:border-[#D75D36] focus:ring-1 focus:ring-[#D75D36] cursor-pointer"
-                  >
-                    {laboratories.map((lab) => (
-                      <option key={lab.id} value={lab.id}>
-                        {lab.name} ({lab.facility_name})
-                      </option>
-                    ))}
-                  </select>
+                    placeholder="Select a laboratory"
+                    emptyText="No laboratories available"
+                    options={laboratories.map((lab) => ({
+                      value: lab.id,
+                      label: lab.name,
+                      hint: `(${lab.facility_name})`,
+                    }))}
+                  />
                   <p className="text-[11px] text-slate-500 mt-1">Select which specialized testing bay executes this batch.</p>
                 </div>
 
@@ -307,18 +342,16 @@ export const WorkOrdersPage: React.FC = () => {
                   <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                     Assign Lab Technician (Department Sub-Role)
                   </label>
-                  <select
+                  <ThemedSelect
                     value={newOrder.assigned_technician}
-                    onChange={(e) => setNewOrder({ ...newOrder, assigned_technician: e.target.value })}
-                    className="w-full h-10 bg-white dark:bg-[#0F172A] border border-slate-300 dark:border-slate-700 rounded-lg px-3 text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:border-[#D75D36] focus:ring-1 focus:ring-[#D75D36] cursor-pointer"
-                  >
-                    <option value="">Auto-Assign to Department Technician</option>
-                    {technicians.map((t) => (
-                      <option key={`${t.id}-${t.laboratory_area_code || 'gen'}`} value={t.id}>
-                        {t.name} — {t.laboratory_area_name}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(v) => setNewOrder({ ...newOrder, assigned_technician: v })}
+                    options={[
+                      { value: '', label: 'Auto-Assign to Department Technician' },
+                      ...technicians
+                        .filter((t, i, all) => all.findIndex((x) => x.id === t.id) === i)
+                        .map((t) => ({ value: t.id, label: t.name, hint: `— ${t.laboratory_area_name}` })),
+                    ]}
+                  />
                   <p className="text-[11px] text-slate-500 mt-1">Assigned technician receives an instant task notification.</p>
                 </div>
 
@@ -327,15 +360,15 @@ export const WorkOrdersPage: React.FC = () => {
                     <label className="block text-xs font-semibold text-slate-700 dark:text-slate-300 mb-1">
                       Priority *
                     </label>
-                    <select
+                    <ThemedSelect
                       value={newOrder.priority}
-                      onChange={(e) => setNewOrder({ ...newOrder, priority: e.target.value })}
-                      className="w-full h-10 bg-white dark:bg-[#0F172A] border border-slate-300 dark:border-slate-700 rounded-lg px-3 text-xs sm:text-sm text-slate-900 dark:text-white focus:outline-none focus:border-[#D75D36] focus:ring-1 focus:ring-[#D75D36] cursor-pointer"
-                    >
-                      <option value="ROUTINE">Routine</option>
-                      <option value="HIGH">High</option>
-                      <option value="URGENT">Urgent (Blast Furnace Outage)</option>
-                    </select>
+                      onChange={(v) => setNewOrder({ ...newOrder, priority: v })}
+                      options={[
+                        { value: 'ROUTINE', label: 'Routine' },
+                        { value: 'HIGH', label: 'High' },
+                        { value: 'URGENT', label: 'Urgent (Blast Furnace Outage)' },
+                      ]}
+                    />
                   </div>
 
                   <div>
